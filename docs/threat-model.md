@@ -36,3 +36,20 @@ Use a canonical home path and keep its ancestors under trusted control.
 These checks assume the local user and processes capable of changing the
 storage path are trusted. Exports use best-effort owner-only file
 creation and inherit applicable platform ACLs.
+
+## Continuity imports
+
+Explicit input reads are size-bounded and reject symlinks, reparse points and
+special files at the selected file. Strict UTF-8 JSON decoding rejects
+duplicate keys, malformed content and unsupported pack versions. Supported
+records undergo field and relative-reference validation. Paths in the pack
+are inert references. Import writes only to the initialized local SQLite
+store, never writes a repository file, and cannot execute commands. Conflict
+and project scope checks are repeated in the applying transaction.
+
+Portable fields reject common credential markers and machine-specific absolute
+path patterns. Exported project memory and source metadata redact common
+machine path patterns. Unknown spellings can still pass. Imported source
+observations stay historical and imported, including when a source revision
+matches locally. A downstream assistant can still be influenced by data in
+an inspected pack.

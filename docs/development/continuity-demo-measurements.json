@@ -1,0 +1,12 @@
+{
+  "eligible_corpus_bytes": 67671,
+  "artifact_budget_bytes": 12288,
+  "markdown_handoff_bytes": 5315,
+  "json_handoff_bytes": 9130,
+  "imported_json_resume_bytes": 9254,
+  "imported_records": 4,
+  "session_b_freshness": "stale",
+  "session_c_freshness": "fresh",
+  "evidence": "imported (originally user-reported)",
+  "deterministic": true
+}

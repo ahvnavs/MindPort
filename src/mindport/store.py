@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from .repository import MindPortError, snapshot
 
-SCHEMA = 2
+SCHEMA = 3
 KINDS = ("decision", "task", "problem", "constraint", "observation")
 
 
@@ -62,7 +62,7 @@ def store_path(root: Path) -> Path:
 
 
 @contextmanager
-def connect(root: Path, *, initialize: bool = False) -> Iterator[sqlite3.Connection]:
+def connect(root: Path, *, initialize: bool = False, write: bool = False) -> Iterator[sqlite3.Connection]:
     path = store_path(root)
     validate_storage(path.parent.parent, directory=True)
     validate_storage(path.parent, directory=True)
@@ -81,7 +81,9 @@ def connect(root: Path, *, initialize: bool = False) -> Iterator[sqlite3.Connect
     db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=5)
     try:
         db.execute("PRAGMA trusted_schema=OFF")
-        db.execute("BEGIN IMMEDIATE" if initialize else "BEGIN")
+        db.execute("PRAGMA foreign_keys=ON")
+        old_schema = db.execute("PRAGMA user_version").fetchone()[0]
+        db.execute("BEGIN IMMEDIATE" if initialize or write or old_schema in (1, 2) else "BEGIN")
         version = db.execute("PRAGMA user_version").fetchone()[0]
         root_info, git_info = root.stat(), (root / ".git").stat()
         binding = encode([root_info.st_dev, root_info.st_ino, git_info.st_dev, git_info.st_ino])
@@ -90,15 +92,23 @@ def connect(root: Path, *, initialize: bool = False) -> Iterator[sqlite3.Connect
             db.execute("CREATE TABLE scans (slot INTEGER PRIMARY KEY CHECK(slot=1), data TEXT NOT NULL)")
             db.execute("CREATE TABLE notes (id TEXT PRIMARY KEY, data TEXT NOT NULL)")
             db.execute("INSERT INTO project VALUES (?,?)", (uuid4().hex, root.name))
-        elif version not in (1, SCHEMA):
+        elif version not in (1, 2, SCHEMA):
             raise MindPortError(f"Unsupported storage schema {version}. Preserve the database and use a compatible MindPort version.")
         if version in (0, 1):
             db.execute("CREATE TABLE binding (identity TEXT NOT NULL)")
             db.execute("INSERT INTO binding VALUES (?)", (binding,))
-            db.execute(f"PRAGMA user_version={SCHEMA}")
         elif db.execute("SELECT identity FROM binding").fetchall() != [(binding,)]:
             raise MindPortError("Repository directory or Git metadata was replaced. Preserve the old "
                                 "database and initialize with a different MINDPORT_HOME.")
+        if version < SCHEMA:
+            db.execute("""CREATE TABLE IF NOT EXISTS tasks (
+                id TEXT PRIMARY KEY, data TEXT NOT NULL, baseline TEXT, origin TEXT)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS continuity (
+                id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id),
+                kind TEXT NOT NULL, data TEXT NOT NULL, origin TEXT)""")
+            db.execute("CREATE INDEX IF NOT EXISTS continuity_task ON continuity(task_id)")
+            db.execute("CREATE TABLE IF NOT EXISTS selection (slot INTEGER PRIMARY KEY CHECK(slot=1), task_id TEXT REFERENCES tasks(id))")
+            db.execute(f"PRAGMA user_version={SCHEMA}")
         yield db
         db.commit()
     except BaseException:
@@ -133,7 +143,8 @@ def scan(db: sqlite3.Connection, root: Path) -> dict:
     return {"scanned_at": data["scanned_at"], **state}
 
 
-def inspect(db: sqlite3.Connection, root: Path) -> tuple[dict, list[dict]]:
+def inspect(db: sqlite3.Connection, root: Path,
+            observation: tuple[dict, list[dict]] | None = None) -> tuple[dict, list[dict]]:
     row = db.execute("SELECT data FROM scans WHERE slot=1").fetchone()
     record = json.loads(row[0]) if row else None
     if row and (not isinstance(record, dict) or
@@ -143,7 +154,7 @@ def inspect(db: sqlite3.Connection, root: Path) -> tuple[dict, list[dict]]:
                 not isinstance(record.get("scanned_at"), str) or
                 "revision" not in record["state"]):
         raise MindPortError("Invalid stored scan. Preserve the database and run mindport scan to rebuild repository facts.")
-    state, files = snapshot(root)
+    state, files = observation if observation is not None else snapshot(root)
     freshness = "unscanned"
     if record:
         freshness = "fresh" if signature(state, files) == record["signature"] else "stale"

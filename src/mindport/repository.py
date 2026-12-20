@@ -61,7 +61,7 @@ def git_executable() -> Path:
     raise MindPortError("Git is required. Add its installation directory to PATH.")
 
 
-def git(cwd: Path, *args: str, allowed: tuple[int, ...] = (0,)) -> bytes:
+def git(cwd: Path, *args: str, allowed: tuple[int, ...] = (0,), return_status: bool = False) -> bytes | int:
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     env.update(GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1",
                GIT_CONFIG_GLOBAL=os.devnull, GIT_OPTIONAL_LOCKS="0",
@@ -79,13 +79,14 @@ def git(cwd: Path, *args: str, allowed: tuple[int, ...] = (0,)) -> bytes:
             data = process.stdout.read(GIT_LIMIT + 1)
             if len(data) > GIT_LIMIT:
                 raise MindPortError("Git metadata exceeds the discovery limit.")
-            if process.wait() not in allowed:
+            status = process.wait()
+            if status not in allowed:
                 raise MindPortError(f"Git {args[0]} failed. Check repository access and Git configuration.")
         finally:
             watchdog.cancel()
             if process.poll() is None:
                 process.kill()
-    return data
+    return status if return_status else data
 
 
 def root_at(cwd: Path) -> Path:

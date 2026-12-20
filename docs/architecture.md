@@ -23,3 +23,18 @@ matching terms. Paths and note IDs break ties. Rendering considers up to
 considered before file groups. Items that cannot fit can be skipped in favor
 of smaller items, with omissions counted. Serialization is measured with framing, escapes,
 and the final newline included. No tokenizer or model is required.
+
+## Task continuity
+
+`continuity.py` owns lifecycle transitions, baseline capture and comparisons,
+and append-only records. Task selection is independent of lifecycle state.
+`task_cli.py` validates task commands and routes writes through immediate
+SQLite transactions. `packs.py` composes the resume or handoff document from
+task data and existing retrieval results. It budgets the final serialized UTF-8
+artifact and validates supported data before import.
+
+Comparisons use two bounded eligible manifests. Matching digests suggest a
+rename only when the content is unique at both endpoints. Git can establish
+baseline ancestry when relevant commits are available. Branched, rebased or
+shallow history can leave ancestry unavailable. The engine continues to label
+eligible endpoint differences without reconstructing missing history.

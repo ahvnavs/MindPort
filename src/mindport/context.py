@@ -116,7 +116,8 @@ def render(document: dict, markdown: bool) -> bytes:
 
 
 def build(root: Path, status: dict, files: list[dict], notes: list[dict], task: str,
-          budget: int, *, handoff: bool, markdown: bool, source: bool) -> bytes:
+          budget: int, *, handoff: bool, markdown: bool, source: bool,
+          preferred_paths: frozenset[str] = frozenset()) -> bytes:
     terms = tokens(task)
     note_matches = []
     matches = []
@@ -127,6 +128,9 @@ def build(root: Path, status: dict, files: list[dict], notes: list[dict], task: 
     note_paths = {path for _, _, note in note_matches for path in note["paths"]}
     for file in files:
         score, reasons, covered = file_matches(file, terms)
+        if file["path"] in preferred_paths:
+            score += 20
+            reasons.append("explicit task or decision reference")
         if file["path"] in note_paths:
             score += 2
             reasons.append("referenced by matching user memory")
@@ -137,7 +141,7 @@ def build(root: Path, status: dict, files: list[dict], notes: list[dict], task: 
         direct_targets = {item["relationship"]["target"] for match in strong_matches
                           for item in match[3].get("imports", []) if "relationship" in item}
         matches = [match for match in matches if len(match[4]) >= 2
-                   or match[1] in note_paths or match[1] in direct_targets]
+                   or match[1] in note_paths or match[1] in direct_targets or match[1] in preferred_paths]
     document: dict = {
         "version": 1, "type": "handoff" if handoff else "context",
         "status": status, "task": task, "task_provenance": "user-provided", "files": [], "notes": [],

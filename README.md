@@ -37,3 +37,20 @@ By default, the database lives under `$XDG_STATE_HOME/mindport` or `~/.local/sta
 Read the [architecture](docs/architecture.md), [storage and provenance contract](docs/contracts.md), [threat model](docs/threat-model.md), [competitive landscape](docs/competitive-landscape.md), and [milestone report](docs/milestone-001.md).
 
 See the [independent foundation audit](docs/development/foundation-audit.md) for verification evidence.
+
+## Continue work in a new session
+
+```sh
+mindport task start "Handle session expiry" --goal "Reject expired sessions"
+mindport task decision "Enforce expiry before routing"
+mindport checkpoint --summary "Added validation" --unfinished "Test the expiry boundary"
+mindport resume
+mindport handoff --format json --out task-handoff.json
+```
+
+Resume brings together the selected task, recent progress, reported verification,
+and current local repository intelligence. Version 2 task handoffs can be
+inspected and explicitly imported into another checkout. MindPort stores
+project knowledge without reading private conversation history or restoring a
+coding assistant's internal state. [Continuation tutorial](docs/continuation-tutorial.md) ·
+[CLI reference](docs/cli.md)

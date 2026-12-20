@@ -7,7 +7,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from . import __version__, context, store
+from . import __version__, context, packs, store, task_cli
 from .repository import MARKER, MindPortError, excluded, git, root_at, safe_parts
 
 
@@ -35,12 +35,14 @@ def parser() -> argparse.ArgumentParser:
         if name == "notes":
             command.add_argument("--kind", choices=store.KINDS)
         if name in ("context", "handoff"):
-            command.add_argument("task", help="Task or search query")
+            command.add_argument("task", nargs="?" if name == "handoff" else None, help="Task or search query")
             command.add_argument("--budget", type=int, default=8192, help="Maximum UTF-8 bytes, including framing")
             command.add_argument("--include-source", action="store_true", help="Include bounded excerpts from matching files")
         if name == "handoff":
             command.add_argument("--format", choices=("markdown", "json"), default="markdown")
-            command.add_argument("--output", type=Path, help="Write a new file instead of printing the preview")
+            command.add_argument("--output", "--out", type=Path, help="Write a new file instead of printing the preview")
+            command.add_argument("--task", dest="task_id", help="Export task continuity by full task ID")
+    task_cli.configure(commands)
     return cli
 
 
@@ -60,9 +62,15 @@ def run(args: argparse.Namespace) -> None:
         emit({"git": git(Path.cwd(), "--version").decode().strip(),
               "sqlite": sqlite3.sqlite_version, "python": sys.version.split()[0]}, args.json)
         return
+    if args.command == "inspect-pack":
+        emit(packs.preview(packs.read(args.pack)), args.json)
+        return
     root = root_at(args.repo)
     payload = None
-    with store.connect(root, initialize=args.command == "init") as db:
+    write = (args.command in ("scan", "note", "checkpoint", "evidence") or
+             (args.command == "task" and args.task_action not in ("list", "show")) or
+             (args.command == "import-pack" and args.apply))
+    with store.connect(root, initialize=args.command == "init", write=write) as db:
         if args.command == "init":
             result = store.project(db)
         elif args.command == "scan":
@@ -78,6 +86,12 @@ def run(args: argparse.Namespace) -> None:
                 if excluded(safe_parts(name)):
                     raise MindPortError("File reference is excluded by the privacy rules.")
             result = store.add_note(db, args.kind, args.content, sorted(set(args.file)))
+        elif args.command in task_cli.OPERATIONS:
+            result, payload = task_cli.run(db, root, args)
+        elif args.command == "handoff" and (args.task_id or args.task is None):
+            if args.task is not None or args.include_source:
+                raise MindPortError("Task handoffs take --task or the selected task and omit raw source.")
+            result, payload = None, task_cli.render(db, root, args)
         else:
             status, files = store.inspect(db, root)
             result = status

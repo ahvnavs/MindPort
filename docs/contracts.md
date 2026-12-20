@@ -1,6 +1,6 @@
 # Storage and provenance
 
-SQLite schema version 2 uses one project identity row, one replaceable scan row,
+Foundation SQLite schema version 2 uses one project identity row, one replaceable scan row,
 a separate notes table, and a worktree binding. A random project ID persists for its initialized
 store. A digest of the canonical worktree path chooses the private database
 directory. Renames and clones select different stores. The database records
@@ -48,3 +48,47 @@ exit code 1 and no payload. Success is 0, operational errors are 1, invalid
 CLI syntax is 2, and interrupts handled by the CLI return 130.
 
 Handoffs are portable documents for inspection. The CLI has no import or agent-memory restoration command.
+
+## Schema 3 and task records
+
+Schema 3 adds task, selection, and continuity tables. Opening a schema 2 store
+creates these tables in one immediate transaction. The project identity,
+worktree binding, notes, and saved scan remain intact. Back up the entire
+private database directory while MindPort is idle before upgrading. An older
+client requires the pre-upgrade backup. Interrupted migrations roll back.
+
+Tasks have stable IDs and states. Planned tasks may activate or be abandoned.
+Active tasks may pause, complete or be abandoned. Paused tasks may activate,
+complete or be abandoned. Completed and abandoned states are terminal. Task
+selection works for any state and is independent of lifecycle.
+
+Each local task retains an eligible baseline manifest with a 256 KiB path/digest
+budget. Changes compare it with the current endpoint. Missing imported baselines
+have explicitly unavailable comparisons. Checkpoints, decisions and evidence
+append to one task's history. A checkpoint includes user claims and a
+separately attributed observation. A verification entry records a claim labeled
+`user-reported`, `imported`, `static-analysis`, or `unverified-assumption`.
+These labels describe supplied evidence. MindPort observes Git and parses
+files locally without executing verification commands. Imported records carry
+`imported_from` plus the original claim label.
+
+## Version 2 continuity documents
+
+The JSON envelope has `format: "mindport-continuity"`, `version: 2`, and
+`type: "resume"` or `"handoff"`. It includes the project ID and name,
+`source_revision`, task definition and provenance, current local `status`,
+baseline `comparison`, and a derived `next_action`. It also contains progress
+projections, scoped decisions, selected checkpoints, evidence, references,
+relevant project memory and source facts, limitations, and omission counts.
+The task, criteria, current summary and safety framing must fit or output
+fails with no artifact. Older history and detail are conditional on the budget.
+
+Import only accepts version 2 JSON up to 1 MiB. Accepted fields are projected
+into the task definition and supported immutable records. Repository facts,
+presentation fields, project-wide notes, and baseline manifests are ignored.
+Imports record source IDs, never adopt the source project ID, never set task
+selection, and leave missing checkpoint references as identifiers in imported
+evidence. Exact existing IDs and bodies deduplicate. A differing body or
+ownership conflict requires resolution outside import; the transaction applies
+nothing. Foreign project imports require `--allow-other-project` in addition
+to `--apply`. Revision match is informational and cannot verify claims.
