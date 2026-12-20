@@ -25,7 +25,10 @@ duplicate note content, interrupted SQLite writers, lock contention, and rebuild
 equivalence. Repository tests also cover invalid and unborn repositories, ignored
 files, links, malformed files, dirty and clean views, and branch/reset workflows.
 The committed workflow runs wheel and source installs on the native platform
-matrix. [CI runs](https://github.com/ahvnavs/MindPort/actions/workflows/ci.yml)
+matrix. The first run passed Linux and macOS but exposed Windows fixture
+assumptions. Tests now close SQLite handles explicitly, tolerate CRLF in the
+child-process readiness marker, and pin fixture checkout line endings so
+a reset restores the same raw bytes. [CI runs](https://github.com/ahvnavs/MindPort/actions/workflows/ci.yml)
 
 ## Security and offline evidence
 

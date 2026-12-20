@@ -1,6 +1,7 @@
 """Independent regression cases for repository and export boundaries."""
 
 from datetime import datetime
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,7 @@ class Audit(unittest.TestCase):
         self.state = self.base / "private"
         self.env = {**os.environ, "MINDPORT_HOME": str(self.state)}
         self.git("init", "-q")
+        self.git("config", "core.autocrlf", "false")
 
     def git(self, *args, cwd=None):
         return subprocess.check_output(["git", "-C", str(cwd or self.root), *args],
@@ -230,7 +232,7 @@ class Router:
     def test_corruption_diagnostic(self):
         self.initialize()
         database = next(self.state.glob("*/project.sqlite3"))
-        with sqlite3.connect(database) as connection:
+        with closing(sqlite3.connect(database)) as connection, connection:
             connection.execute("UPDATE scans SET data='{}'")
         failure = self.cli("status", code=1)
         self.assertIn(b"Preserve the database", failure)
@@ -259,7 +261,7 @@ class Router:
         first = self.data("init")
         note = self.data("note", "--kind", "decision", "Preserve the migration note.")
         database = next(self.state.glob("*/project.sqlite3"))
-        with sqlite3.connect(database) as connection:
+        with closing(sqlite3.connect(database)) as connection, connection:
             connection.execute("DROP TABLE binding")
             connection.execute("PRAGMA user_version=1")
         self.assertEqual(self.data("notes"), [note])
@@ -268,6 +270,7 @@ class Router:
         self.root.rename(relocated)
         self.root.mkdir()
         self.git("init", "-q")
+        self.git("config", "core.autocrlf", "false")
         self.assertIn(b"replaced", self.cli("notes", code=1))
         self.assertNotEqual(first["id"], self.data("init", root=relocated)["id"])
 
@@ -277,7 +280,7 @@ class Router:
         note = self.data("note", "--kind", "task", "Keep the route note.")
         database = next(self.state.glob("*/project.sqlite3"))
         before = self.data("status")
-        with sqlite3.connect(database) as connection:
+        with closing(sqlite3.connect(database)) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             error = self.cli("scan", code=1)
             self.assertIn(b"locked", error.lower())

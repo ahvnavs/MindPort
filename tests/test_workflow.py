@@ -1,5 +1,6 @@
 """Exercise the real CLI against disposable Git repositories."""
 
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,7 @@ class Workflow(unittest.TestCase):
         self.repo.mkdir()
         self.env = {**os.environ, "MINDPORT_HOME": str(self.base / "state")}
         self.git("init", "-q")
+        self.git("config", "core.autocrlf", "false")
         self.write("auth/__init__.py", "")
         self.write("auth/refresh.py", "from . import cache\n\nclass RefreshError(Exception): pass\n\ndef refresh_token(): return cache.load()\n")
         self.write("auth/cache.py", "def load(): return None\n")
@@ -167,12 +169,12 @@ class Workflow(unittest.TestCase):
             str(database),
         ], stdout=subprocess.PIPE)
         try:
-            self.assertEqual(child.stdout.readline(), b"ready\n")
+            self.assertEqual(child.stdout.readline().rstrip(b"\r\n"), b"ready")
         finally:
             child.kill()
             child.communicate(timeout=5)
         self.assertEqual(before, self.data("status"))
-        with sqlite3.connect(database) as db:
+        with closing(sqlite3.connect(database)) as db, db:
             db.execute("PRAGMA user_version=999")
         self.assertIn("Unsupported storage schema", self.cli("status", code=1))
 
