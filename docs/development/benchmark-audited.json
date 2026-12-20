@@ -1,0 +1,111 @@
+{
+  "eligible_bytes": 16986,
+  "files": 15,
+  "notes": 6,
+  "budget": 4096,
+  "tasks": [
+    {
+      "query": "refresh session key rotation",
+      "top": "service/session.py",
+      "top_correct": true,
+      "expected_files": 2,
+      "recalled_files": 2,
+      "irrelevant_files": [
+        "docs/session/refresh_session_notes.md",
+        "service/routes.py"
+      ],
+      "missing_symbols": [],
+      "missing_edges": [],
+      "missing_note_kinds": [],
+      "bytes": 3050
+    },
+    {
+      "query": "dispatch endpoint routing",
+      "top": "service/routes.py",
+      "top_correct": true,
+      "expected_files": 2,
+      "recalled_files": 2,
+      "irrelevant_files": [],
+      "missing_symbols": [],
+      "missing_edges": [],
+      "missing_note_kinds": [],
+      "bytes": 2447
+    },
+    {
+      "query": "persist invoice SQLite",
+      "top": "service/records.py",
+      "top_correct": true,
+      "expected_files": 2,
+      "recalled_files": 2,
+      "irrelevant_files": [],
+      "missing_symbols": [],
+      "missing_edges": [],
+      "missing_note_kinds": [],
+      "bytes": 2184
+    },
+    {
+      "query": "load config",
+      "top": "service/settings.py",
+      "top_correct": true,
+      "expected_files": 2,
+      "recalled_files": 2,
+      "irrelevant_files": [],
+      "missing_symbols": [],
+      "missing_edges": [],
+      "missing_note_kinds": [],
+      "bytes": 2112
+    },
+    {
+      "query": "handle timeout RetryDeadline",
+      "top": "service/failures.py",
+      "top_correct": true,
+      "expected_files": 1,
+      "recalled_files": 1,
+      "irrelevant_files": [
+        "service/settings.py"
+      ],
+      "missing_symbols": [],
+      "missing_edges": [],
+      "missing_note_kinds": [],
+      "bytes": 2513
+    },
+    {
+      "query": "test endpoint contract",
+      "top": "tests/test_routes.py",
+      "top_correct": true,
+      "expected_files": 2,
+      "recalled_files": 2,
+      "irrelevant_files": [],
+      "missing_symbols": [],
+      "missing_edges": [],
+      "missing_note_kinds": [],
+      "bytes": 2478
+    },
+    {
+      "query": "dashboard TypeScript",
+      "top": "web/dashboard.ts",
+      "top_correct": true,
+      "expected_files": 2,
+      "recalled_files": 2,
+      "irrelevant_files": [],
+      "missing_symbols": [],
+      "missing_edges": [],
+      "missing_note_kinds": [],
+      "bytes": 2056
+    },
+    {
+      "query": "xylophone",
+      "top": null,
+      "top_correct": true,
+      "expected_files": 0,
+      "recalled_files": 0,
+      "irrelevant_files": [],
+      "missing_symbols": [],
+      "missing_edges": [],
+      "missing_note_kinds": [],
+      "bytes": 1278
+    }
+  ],
+  "markdown_bytes": 2320,
+  "json_bytes": 3050
+}

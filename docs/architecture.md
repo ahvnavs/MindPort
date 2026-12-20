@@ -13,8 +13,13 @@ state to the saved snapshot. Scans fully rebuild the index. Changed and
 deleted files are reflected on the next successful scan.
 
 Retrieval matches case-folded lexical terms with camel-case splitting.
-Path matches score five per term, symbols four, metadata three, and imports
-two. Notes rank by distinct matching terms. Paths and note IDs break ties.
-Notes are considered before file groups. Items that cannot fit can be skipped
-in favor of smaller items. Serialization is measured with framing, escapes,
+Path and symbol matches score five per term, metadata three, and imports
+two. A definition covering multiple query terms receives a bonus. References
+from matching notes contribute a small boost. If a file matches at least
+three terms, one-term results are suppressed unless referenced by matching
+memory or by a static import from a strong result. Notes rank by distinct
+matching terms. Paths and note IDs break ties. Rendering considers up to
+32 notes, 64 files, and 24 symbols plus 24 imports per file. Notes are
+considered before file groups. Items that cannot fit can be skipped in favor
+of smaller items, with omissions counted. Serialization is measured with framing, escapes,
 and the final newline included. No tokenizer or model is required.

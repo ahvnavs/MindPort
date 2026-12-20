@@ -7,12 +7,13 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import stat
 from typing import Iterator
 from uuid import uuid4
 
 from .repository import MindPortError, snapshot
 
-SCHEMA = 1
+SCHEMA = 2
 KINDS = ("decision", "task", "problem", "constraint", "observation")
 
 
@@ -24,10 +25,36 @@ def encode(value: object) -> str:
     return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
 
 
+def is_redirected(path: Path) -> bool:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & 1024)
+
+
+def validate_storage(path: Path, *, directory: bool = False) -> None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    correct_type = stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode)
+    if (not correct_type or getattr(info, "st_file_attributes", 0) & 1024
+            or (not directory and info.st_nlink != 1)):
+        raise MindPortError("Refusing redirected, linked, or nonregular project storage.")
+    if os.name == "posix" and (info.st_uid != os.geteuid() or info.st_mode & 0o077):
+        raise MindPortError("MindPort storage must be owned by you and private (directories 700, files 600).")
+
+
 def store_path(root: Path) -> Path:
     base = Path(os.environ.get("MINDPORT_HOME") or
                 (Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "mindport"))
-    base = base.expanduser().resolve()
+    base = base.expanduser()
+    if not base.is_absolute() or ".." in base.parts:
+        raise MindPortError("Set MindPort state storage to an absolute path without traversal.")
+    if any(is_redirected(part) for part in (base, *base.parents)):
+        raise MindPortError("Refusing redirected state storage. Use its canonical absolute path.")
+    base = base.resolve()
     if base.is_relative_to(root):
         raise MindPortError("Set MINDPORT_HOME to a private directory outside the repository.")
     identity = hashlib.sha256(os.fsencode(os.path.normcase(str(root)))).hexdigest()
@@ -37,34 +64,41 @@ def store_path(root: Path) -> Path:
 @contextmanager
 def connect(root: Path, *, initialize: bool = False) -> Iterator[sqlite3.Connection]:
     path = store_path(root)
+    validate_storage(path.parent.parent, directory=True)
+    validate_storage(path.parent, directory=True)
+    for suffix in ("", "-journal", "-wal", "-shm"):
+        validate_storage(path.with_name(path.name + suffix))
     if initialize:
         path.parent.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         path.parent.mkdir(mode=0o700, exist_ok=True)
-    if path.parent.is_symlink() or path.is_symlink():
-        raise MindPortError("Refusing symlinked project storage.")
-    if not initialize and not path.is_file():
-        raise MindPortError("Run mindport init in this repository first.")
-    if os.name == "posix":
-        if any(item.stat().st_mode & 0o077 for item in (path.parent, path.parent.parent)):
-            raise MindPortError("MindPort storage requires private directories (chmod 700).")
-        if path.exists() and path.stat().st_mode & 0o077:
-            raise MindPortError("MindPort database requires private permissions (chmod 600).")
-    if initialize:
-        fd = os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        validate_storage(path.parent.parent, directory=True)
+        validate_storage(path.parent, directory=True)
+        fd = os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_NONBLOCK", 0), 0o600)
         os.close(fd)
+    elif not path.is_file():
+        raise MindPortError("Run mindport init in this repository first.")
     db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=5)
     try:
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("BEGIN IMMEDIATE" if initialize else "BEGIN")
         version = db.execute("PRAGMA user_version").fetchone()[0]
+        root_info, git_info = root.stat(), (root / ".git").stat()
+        binding = encode([root_info.st_dev, root_info.st_ino, git_info.st_dev, git_info.st_ino])
         if version == 0 and initialize:
             db.execute("CREATE TABLE project (id TEXT NOT NULL, name TEXT NOT NULL)")
             db.execute("CREATE TABLE scans (slot INTEGER PRIMARY KEY CHECK(slot=1), data TEXT NOT NULL)")
             db.execute("CREATE TABLE notes (id TEXT PRIMARY KEY, data TEXT NOT NULL)")
             db.execute("INSERT INTO project VALUES (?,?)", (uuid4().hex, root.name))
-            db.execute("PRAGMA user_version=1")
-        elif version != SCHEMA:
+        elif version not in (1, SCHEMA):
             raise MindPortError(f"Unsupported storage schema {version}. Preserve the database and use a compatible MindPort version.")
+        if version in (0, 1):
+            db.execute("CREATE TABLE binding (identity TEXT NOT NULL)")
+            db.execute("INSERT INTO binding VALUES (?)", (binding,))
+            db.execute(f"PRAGMA user_version={SCHEMA}")
+        elif db.execute("SELECT identity FROM binding").fetchall() != [(binding,)]:
+            raise MindPortError("Repository directory or Git metadata was replaced. Preserve the old "
+                                "database and initialize with a different MINDPORT_HOME.")
         yield db
         db.commit()
     except BaseException:
@@ -83,7 +117,7 @@ def project(db: sqlite3.Connection) -> dict:
 
 def signature(state: dict, files: list[dict]) -> str:
     manifest = [(item["path"], item["sha256"]) for item in files]
-    return hashlib.sha256(encode([state, manifest]).encode("ascii")).hexdigest()
+    return hashlib.sha256(encode([2, state, manifest]).encode("ascii")).hexdigest()
 
 
 def scan(db: sqlite3.Connection, root: Path) -> dict:
@@ -102,6 +136,13 @@ def scan(db: sqlite3.Connection, root: Path) -> dict:
 def inspect(db: sqlite3.Connection, root: Path) -> tuple[dict, list[dict]]:
     row = db.execute("SELECT data FROM scans WHERE slot=1").fetchone()
     record = json.loads(row[0]) if row else None
+    if row and (not isinstance(record, dict) or
+                not isinstance(record.get("state"), dict) or
+                not isinstance(record.get("files"), list) or
+                not isinstance(record.get("signature"), str) or
+                not isinstance(record.get("scanned_at"), str) or
+                "revision" not in record["state"]):
+        raise MindPortError("Invalid stored scan. Preserve the database and run mindport scan to rebuild repository facts.")
     state, files = snapshot(root)
     freshness = "unscanned"
     if record:
@@ -109,12 +150,18 @@ def inspect(db: sqlite3.Connection, root: Path) -> tuple[dict, list[dict]]:
     return {
         "project": project(db), "observed": state, "freshness": freshness,
         "scanned_at": record["scanned_at"] if record else None,
+        "repository_facts": "current within coverage" if freshness == "fresh" else "withheld",
         "indexed_revision": record["state"]["revision"] if record else None,
-    }, record["files"] if record else []
+    }, record["files"] if record and freshness == "fresh" else []
 
 
 def notes(db: sqlite3.Connection) -> list[dict]:
     records = [json.loads(row[0]) for row in db.execute("SELECT data FROM notes")]
+    if any(not isinstance(item, dict) or not all(
+            isinstance(item.get(key), str) for key in ("id", "kind", "created_at", "content")
+            ) or item.get("provenance") != "user-provided" or not isinstance(item.get("paths"), list)
+           or not all(isinstance(path, str) for path in item["paths"]) for item in records):
+        raise MindPortError("Invalid stored note. Preserve the database and restore a known-good backup.")
     return sorted(records, key=lambda item: (item["created_at"], item["id"]))
 
 

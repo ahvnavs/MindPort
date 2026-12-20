@@ -30,8 +30,10 @@ Use `mindport --repo PATH …` to select another working directory. Commands sup
 - A SQLite snapshot with freshness checks and separate decisions, tasks, problems, constraints, and observations.
 - Deterministic lexical retrieval and versioned JSON or Markdown exports with exact UTF-8 byte limits.
 
-The CLI works offline. It skips common secret paths, sensitive markers, links, binary data, non-UTF-8 content, and files above configured internal scan bounds. Sensitive data can still appear in ordinary paths, source, metadata, or notes. Inspect exports before sharing. Working-tree counts cover eligible raw file contents, and freshness is scoped to the scan policy. Scan again after changes.
+The CLI works offline. It skips common secret paths, sensitive markers, links, binary data, non-UTF-8 content, and files above configured internal scan bounds. Sensitive data can still appear in ordinary paths, source, metadata, or notes. Inspect exports before sharing. Working-tree counts cover eligible raw file contents, and freshness is scoped to the scan policy. Stale indexed facts are withheld from exports until you scan again.
 
-By default, the database lives under `$XDG_STATE_HOME/mindport` or `~/.local/state/mindport`. Set `MINDPORT_HOME` to use another private directory outside the checkout. Repository moves and separate clones get separate path-keyed stores.
+By default, the database lives under `$XDG_STATE_HOME/mindport` or `~/.local/state/mindport`. Set `MINDPORT_HOME` to use another private canonical directory outside the checkout. Repository moves and separate clones get separate path-keyed stores.
 
 Read the [architecture](docs/architecture.md), [storage and provenance contract](docs/contracts.md), [threat model](docs/threat-model.md), [competitive landscape](docs/competitive-landscape.md), and [milestone report](docs/milestone-001.md).
+
+See the [independent foundation audit](docs/development/foundation-audit.md) for verification evidence.

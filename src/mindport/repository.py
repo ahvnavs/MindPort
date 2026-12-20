@@ -29,7 +29,12 @@ SECRET = re.compile(
     r"|^tokens?(?:\.(?:txt|json|ya?ml|toml|ini))?$"
     r"|\.(?:pem|key|pfx|p12|jks|tfstate|sqlite3?|db)$", re.I,
 )
-MARKER = re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:AKIA|ASIA)[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{30,}")
+MARKER = re.compile(
+    rb"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:AKIA|ASIA)[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{30,}"
+    rb"|(?i:(?<![\w-])(?:password|passwd|client[_-]secret|api[_-]key|access[_-]token)"
+    rb"['\"]?[ \t]*[:=][ \t]*['\`\"]?[A-Za-z0-9_./+=!@#$%^-]{8,})"
+    rb"|(?i:https?://[^/@\s:]+:[^/@\s]+@)"
+)
 LANGUAGES = {
     ".py": "Python", ".pyi": "Python", ".js": "JavaScript", ".ts": "TypeScript",
     ".tsx": "TypeScript", ".go": "Go", ".rs": "Rust", ".java": "Java",
@@ -44,12 +49,24 @@ class MindPortError(Exception):
     """An actionable command error."""
 
 
+def git_executable() -> Path:
+    name = "git.exe" if os.name == "nt" else "git"
+    for directory in os.get_exec_path():
+        location = Path(directory)
+        if not location.is_absolute():
+            continue
+        candidate = location / name
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate
+    raise MindPortError("Git is required. Add its installation directory to PATH.")
+
+
 def git(cwd: Path, *args: str, allowed: tuple[int, ...] = (0,)) -> bytes:
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     env.update(GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1",
                GIT_CONFIG_GLOBAL=os.devnull, GIT_OPTIONAL_LOCKS="0",
                GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1")
-    command = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull,
+    command = [str(git_executable()), "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull,
                "-c", "core.untrackedCache=false", "-c", "core.excludesFile=" + os.devnull,
                "-c", "protocol.allow=never", *args]
     with subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
@@ -62,7 +79,7 @@ def git(cwd: Path, *args: str, allowed: tuple[int, ...] = (0,)) -> bytes:
             data = process.stdout.read(GIT_LIMIT + 1)
             if len(data) > GIT_LIMIT:
                 raise MindPortError("Git metadata exceeds the discovery limit.")
-            if process.wait(timeout=10) not in allowed:
+            if process.wait() not in allowed:
                 raise MindPortError(f"Git {args[0]} failed. Check repository access and Git configuration.")
         finally:
             watchdog.cancel()
@@ -90,7 +107,7 @@ def excluded(parts: tuple[str, ...]) -> bool:
     return any(part.casefold() in BLOCKED or SECRET.search(part) for part in parts)
 
 
-def read_file(root: Path, parts: tuple[str, ...]) -> bytes:
+def read_file(root: Path, parts: tuple[str, ...], *, limit: int = FILE_LIMIT) -> bytes:
     """Refuse symlinks, reparse points, special files and multiply linked files."""
     path = root.joinpath(*parts)
     nofollow = getattr(os, "O_NOFOLLOW", 0)
@@ -103,6 +120,11 @@ def read_file(root: Path, parts: tuple[str, ...]) -> bytes:
             for part in parts[:-1]:
                 parent = os.open(part, os.O_RDONLY | os.O_DIRECTORY | nofollow, dir_fd=parent)
                 directories.append(parent)
+                try:
+                    os.stat(".git", dir_fd=parent, follow_symlinks=False)
+                except FileNotFoundError:
+                    continue
+                raise ValueError("nested repository")
             before = os.stat(parts[-1], dir_fd=parent, follow_symlinks=False)
             location, options = parts[-1], {"dir_fd": parent}
         else:
@@ -110,6 +132,8 @@ def read_file(root: Path, parts: tuple[str, ...]) -> bytes:
                 info = parent.lstat()
                 if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 1024:
                     raise ValueError("unsafe path")
+                if parent != root and os.path.lexists(parent / ".git"):
+                    raise ValueError("nested repository")
             before = path.lstat()
             location, options = path, {}
         if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
@@ -117,19 +141,21 @@ def read_file(root: Path, parts: tuple[str, ...]) -> bytes:
             raise ValueError("unsafe path")
         if before.st_size > FILE_LIMIT:
             raise ValueError("oversized")
+        if before.st_size > limit:
+            raise ValueError("corpus limit")
         fd = os.open(location, os.O_RDONLY | nofollow | getattr(os, "O_BINARY", 0)
                      | getattr(os, "O_NONBLOCK", 0), **options)
         opened = os.fstat(fd)
         if not os.path.samestat(before, opened) or opened.st_nlink != 1:
-            raise ValueError("changed during scan")
+            raise MindPortError("A file changed during inspection. Retry when edits have settled.")
         with os.fdopen(fd, "rb", closefd=False) as stream:
-            data = stream.read(FILE_LIMIT + 1)
+            data = stream.read(limit + 1)
         after = os.fstat(fd)
         if (opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (
                 after.st_size, after.st_mtime_ns, after.st_ctime_ns):
-            raise ValueError("changed during scan")
-        if len(data) > FILE_LIMIT:
-            raise ValueError("oversized")
+            raise MindPortError("A file changed during inspection. Retry when edits have settled.")
+        if len(data) > limit:
+            raise MindPortError("A file grew during inspection. Retry when edits have settled.")
         return data
     finally:
         if fd is not None:
@@ -156,20 +182,38 @@ def analyze(path: str, content: str, language: str | None) -> dict:
             return {"semantic_status": "Python parse failed"}
         symbols = []
         imports = []
-        for node in ast.walk(tree):
+        bindings: set[str] = set()
+        pending: list[tuple[ast.AST, str]] = [(tree, "")]
+        while pending:
+            node, scope = pending.pop()
             if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-                symbols.append({"name": node.name, "line": node.lineno,
-                                "kind": "class" if isinstance(node, ast.ClassDef) else "function"})
+                if not scope:
+                    bindings.add(node.name)
+                qualifier = f"{scope}.{node.name}" if scope else node.name
+                kind = {ast.ClassDef: "class", ast.FunctionDef: "function",
+                        ast.AsyncFunctionDef: "async function"}[type(node)]
+                symbols.append({"name": node.name, "qualified_name": qualifier,
+                                "line": node.lineno, "kind": kind})
+                scope = qualifier
             elif isinstance(node, (ast.Import, ast.ImportFrom)):
                 for alias in node.names:
                     module = alias.name if isinstance(node, ast.Import) else "." * node.level + (node.module or "")
                     item = {"module": module, "line": node.lineno}
                     if isinstance(node, ast.ImportFrom):
                         item["name"] = alias.name
+                    if not scope:
+                        bindings.add(alias.asname or alias.name.split(".")[0])
+                    if alias.asname:
+                        item["alias"] = alias.asname
+                    if scope:
+                        item["scope"] = scope
                     imports.append(item)
+            elif not scope and isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+                bindings.add(node.id)
+            pending.extend((child, scope) for child in reversed(list(ast.iter_child_nodes(node))))
         result.update(symbols=sorted(symbols, key=lambda item: item["line"])[:128],
                       imports=sorted(imports, key=lambda item: item["line"])[:128],
-                      semantic_status="Python AST",
+                      semantic_status="Python AST", bindings=sorted(bindings),
                       semantic_omitted=max(0, len(symbols)-128) + max(0, len(imports)-128))
     else:
         result["semantic_status"] = "file-level only"
@@ -190,10 +234,10 @@ def analyze(path: str, content: str, language: str | None) -> dict:
 
 
 def resolve_imports(files: list[dict]) -> None:
-    modules: dict[str, list[str]] = {}
+    modules: dict[str, list[dict]] = {}
     for file in files:
         if file["language"] == "Python" and (name := module_name(file["path"])):
-            modules.setdefault(name, []).append(file["path"])
+            modules.setdefault(name, []).append(file)
     for file in files:
         name = module_name(file["path"])
         package = name if file["path"].endswith(("/__init__.py", "/__init__.pyi")) else (name or "").rpartition(".")[0]
@@ -206,13 +250,24 @@ def resolve_imports(files: list[dict]) -> None:
                     continue
             candidates = [module]
             if "name" in item:
-                candidates.insert(0, f"{module}.{item['name']}")
+                child = f"{module}.{item['name']}"
+                parents = modules.get(module, [])
+                bindings = parents[0].get("bindings") if len(parents) == 1 else None
+                if child in modules and parents and (bindings is None or
+                        item["name"] in bindings or {"*", "__getattr__"}.intersection(bindings)):
+                    item["resolution"] = "ambiguous package member and local module"
+                    continue
+                candidates.insert(0, child)
             for candidate in candidates:
                 matches = modules.get(candidate, [])
                 if matches:
                     if len(matches) == 1:
-                        item["relationship"] = {"target": matches[0], "provenance": "derived"}
+                        item["relationship"] = {"target": matches[0]["path"], "provenance": "derived"}
+                    else:
+                        item["resolution"] = "ambiguous local module"
                     break
+    for file in files:
+        file.pop("bindings", None)
 
 
 def snapshot(root: Path, *, semantic: bool = False) -> tuple[dict, list[dict]]:
@@ -239,7 +294,7 @@ def snapshot(root: Path, *, semantic: bool = False) -> tuple[dict, list[dict]]:
         except (UnicodeError, MindPortError):
             skipped["unsupported path"] += 1
             continue
-        if excluded(parts):
+        if excluded(parts) or MARKER.search(raw):
             skipped["excluded path"] += 1
             continue
         entry = staged_entries.get(raw)
@@ -250,7 +305,7 @@ def snapshot(root: Path, *, semantic: bool = False) -> tuple[dict, list[dict]]:
             skipped["corpus limit"] += 1
             continue
         try:
-            data = read_file(root, parts)
+            data = read_file(root, parts, limit=min(FILE_LIMIT, CORPUS_LIMIT - total))
         except FileNotFoundError:
             skipped["missing"] += 1
             if entry:
@@ -261,9 +316,6 @@ def snapshot(root: Path, *, semantic: bool = False) -> tuple[dict, list[dict]]:
             continue
         except ValueError as error:
             skipped[str(error)] += 1
-            continue
-        if total + len(data) > CORPUS_LIMIT:
-            skipped["corpus limit"] += 1
             continue
         total += len(data)
         if b"\0" in data or sum(byte < 32 and byte not in (9, 10, 12, 13) for byte in data) > len(data) // 20:

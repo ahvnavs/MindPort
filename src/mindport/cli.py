@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import shutil
 import sqlite3
 import sys
 
@@ -58,8 +57,6 @@ def validate_text(value: str, limit: int, label: str) -> None:
 
 def run(args: argparse.Namespace) -> None:
     if args.command == "doctor":
-        if not shutil.which("git"):
-            raise MindPortError("Git is required. Install Git and add it to PATH.")
         emit({"git": git(Path.cwd(), "--version").decode().strip(),
               "sqlite": sqlite3.sqlite_version, "python": sys.version.split()[0]}, args.json)
         return
@@ -118,7 +115,11 @@ def main() -> int:
         print(f"mindport: Storage error ({error}). Preserve the database and retry or restore a backup.",
               file=sys.stderr)
         return 1
-    except (MindPortError, OSError, UnicodeError, ValueError) as error:
+    except OSError as error:
+        print(f"mindport: Filesystem operation failed ({error.strerror or type(error).__name__}). "
+              "Check permissions and whether the destination already exists.", file=sys.stderr)
+        return 1
+    except (MindPortError, UnicodeError, ValueError) as error:
         print(f"mindport: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
