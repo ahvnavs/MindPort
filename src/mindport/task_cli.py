@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from . import continuity as tasks, packs
+from . import continuity as tasks, packs, store
 from .repository import MindPortError
 
 OPERATIONS = frozenset(("task", "checkpoint", "history", "show", "evidence",
@@ -86,6 +86,8 @@ def configure(commands: argparse._SubParsersAction) -> None:
                 modes.add_argument("--dry-run", action="store_true", help="Preview only (default)")
                 modes.add_argument("--apply", action="store_true", help="Write the proposed records atomically")
                 command.add_argument("--allow-other-project", action="store_true")
+                command.add_argument("--allow-unverified-source", action="store_true",
+                                     help="Authorize new records claiming this project's ID")
 
 
 def input_fields(args: argparse.Namespace, names: tuple[str, ...]) -> dict:
@@ -152,11 +154,19 @@ def run(db: sqlite3.Connection, root: Path, args: argparse.Namespace) -> tuple[o
             args, ("command", "outcome", "exit_code", "excerpt", "checkpoint_id", "provenance"),
         ))
         data, _, _ = tasks.task(db, key)
-        if fields["checkpoint_id"] and not db.execute(
-            "SELECT 1 FROM continuity WHERE id=? AND task_id=? AND kind='checkpoint'",
-            (fields["checkpoint_id"], data["id"]),
-        ).fetchone():
-            raise MindPortError("Checkpoint does not belong to this task.")
+        if fields["checkpoint_id"]:
+            row = db.execute(
+                "SELECT data,origin FROM continuity WHERE id=? AND task_id=? AND kind='checkpoint'",
+                (fields["checkpoint_id"], data["id"]),
+            ).fetchone()
+            if row is None:
+                raise MindPortError("Checkpoint does not belong to this task.")
+            observation = json.loads(row[0])["observation"]
+            fields.update(source_revision=observation["revision"],
+                          snapshot_signature=observation.get("snapshot_signature") if row[1] is None else None)
+        else:
+            observed = tasks.observation(root)
+            fields.update(source_revision=observed[0]["revision"], snapshot_signature=store.signature(*observed))
         return tasks.record(db, data["id"], "evidence", fields), None
     if command == "history":
         data, _, _ = tasks.task(db, key)
@@ -169,7 +179,8 @@ def run(db: sqlite3.Connection, root: Path, args: argparse.Namespace) -> tuple[o
         return tasks.public_record(json.loads(row[0]), row[1]), None
     if command == "import-pack":
         return packs.import_pack(db, root, packs.read(args.pack), apply=args.apply,
-                                 allow_other_project=args.allow_other_project), None
+                                 allow_other_project=args.allow_other_project,
+                                 allow_unverified_source=args.allow_unverified_source), None
     return None, render(db, root, args)
 
 

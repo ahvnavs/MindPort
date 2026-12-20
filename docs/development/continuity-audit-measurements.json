@@ -1,0 +1,14 @@
+{
+  "checkpoints": 300,
+  "append_seconds": 26.261,
+  "median_resume_seconds": 0.104,
+  "resume_bytes": 7454,
+  "handoff_bytes": {
+    "json": 7455,
+    "markdown": 6182
+  },
+  "omitted_checkpoints_in_resume": 297,
+  "eligible_corpus_bytes": 11354,
+  "relevant_task_contexts": 2,
+  "repeated_outputs_equal": true
+}

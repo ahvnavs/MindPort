@@ -103,7 +103,7 @@ class Continuity(unittest.TestCase):
         observed = first["observation"]
         self.assertEqual(observed["freshness"], "stale")
         self.assertEqual({item["kind"] for item in observed["changes"]},
-                         {"modified", "added", "deleted", "possible-rename"})
+                         {"modified", "entered-coverage", "deleted", "possible-rename"})
         self.assertEqual(next(item for item in observed["changes"] if "from" in item)["from"], "rename.py")
         evidence = self.data("evidence", "--command", "python -m unittest", "--outcome", "12 passed",
                              "--exit-code", "0", "--checkpoint", first["id"])

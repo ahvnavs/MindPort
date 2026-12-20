@@ -45,7 +45,11 @@ duplicate keys, malformed content and unsupported pack versions. Supported
 records undergo field and relative-reference validation. Paths in the pack
 are inert references. Import writes only to the initialized local SQLite
 store, never writes a repository file, and cannot execute commands. Conflict
-and project scope checks are repeated in the applying transaction.
+and project scope checks are repeated in the applying transaction. Project IDs
+and revisions are assertions in unsigned artifacts. Foreign-project and
+unverified same-ID additions require explicit authorization. Presentational
+source facts and unknown fields are ignored rather than imported. Linked
+verification records must resolve to same-task checkpoints.
 
 Portable fields reject common credential markers and machine-specific absolute
 path patterns. Exported project memory and source metadata redact common

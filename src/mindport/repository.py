@@ -271,8 +271,12 @@ def resolve_imports(files: list[dict]) -> None:
         file.pop("bindings", None)
 
 
+def head_revision(root: Path) -> str | None:
+    return git(root, "rev-parse", "--verify", "HEAD", allowed=(0, 128)).decode("ascii").strip() or None
+
+
 def snapshot(root: Path, *, semantic: bool = False) -> tuple[dict, list[dict]]:
-    revision = git(root, "rev-parse", "--verify", "HEAD", allowed=(0, 128)).decode("ascii").strip() or None
+    revision = head_revision(root)
     object_format = git(root, "rev-parse", "--show-object-format").decode("ascii").strip()
     staged = git(root, "ls-files", "--stage", "-z")
     staged_entries = {}

@@ -70,7 +70,8 @@ def run(args: argparse.Namespace) -> None:
     write = (args.command in ("scan", "note", "checkpoint", "evidence") or
              (args.command == "task" and args.task_action not in ("list", "show")) or
              (args.command == "import-pack" and args.apply))
-    with store.connect(root, initialize=args.command == "init", write=write) as db:
+    with store.connect(root, initialize=args.command == "init", write=write,
+                       migrate=args.command != "import-pack" or args.apply) as db:
         if args.command == "init":
             result = store.project(db)
         elif args.command == "scan":

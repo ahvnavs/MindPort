@@ -44,7 +44,10 @@ Version 2 task output omits raw source. Version 1 query output retains
 
 Import defaults to a dry run. Apply explicitly with `--apply`. Import from a
 different local project ID additionally requires `--allow-other-project`.
-Import leaves selection unchanged. Use `task select ID` after reviewing
+New claims bearing the local project ID require `--allow-unverified-source`.
+Review omitted history and unresolved checkpoint references in the preview.
+Compact exports transfer selected memory. Use the local SQLite backup procedure
+for complete storage recovery. Import leaves selection unchanged. Use `task select ID` after reviewing
 imported records. The JSON artifacts contain escaped strings and are intended
 for inspection before sharing with a downstream assistant.
 

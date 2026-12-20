@@ -62,7 +62,7 @@ def store_path(root: Path) -> Path:
 
 
 @contextmanager
-def connect(root: Path, *, initialize: bool = False, write: bool = False) -> Iterator[sqlite3.Connection]:
+def connect(root: Path, *, initialize: bool = False, write: bool = False, migrate: bool = True) -> Iterator[sqlite3.Connection]:
     path = store_path(root)
     validate_storage(path.parent.parent, directory=True)
     validate_storage(path.parent, directory=True)
@@ -83,6 +83,8 @@ def connect(root: Path, *, initialize: bool = False, write: bool = False) -> Ite
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("PRAGMA foreign_keys=ON")
         old_schema = db.execute("PRAGMA user_version").fetchone()[0]
+        if not migrate and old_schema in (1, 2):
+            raise MindPortError("Run mindport init to upgrade storage before previewing this import.")
         db.execute("BEGIN IMMEDIATE" if initialize or write or old_schema in (1, 2) else "BEGIN")
         version = db.execute("PRAGMA user_version").fetchone()[0]
         root_info, git_info = root.stat(), (root / ".git").stat()
@@ -100,6 +102,10 @@ def connect(root: Path, *, initialize: bool = False, write: bool = False) -> Ite
         elif db.execute("SELECT identity FROM binding").fetchall() != [(binding,)]:
             raise MindPortError("Repository directory or Git metadata was replaced. Preserve the old "
                                 "database and initialize with a different MINDPORT_HOME.")
+        if version in (1, 2):
+            project(db)
+            read_scan(db)
+            notes(db)
         if version < SCHEMA:
             db.execute("""CREATE TABLE IF NOT EXISTS tasks (
                 id TEXT PRIMARY KEY, data TEXT NOT NULL, baseline TEXT, origin TEXT)""")
@@ -119,10 +125,10 @@ def connect(root: Path, *, initialize: bool = False, write: bool = False) -> Ite
 
 
 def project(db: sqlite3.Connection) -> dict:
-    row = db.execute("SELECT id,name FROM project").fetchone()
-    if row is None:
-        raise MindPortError("Project metadata is missing. Preserve the database for recovery.")
-    return {"id": row[0], "name": row[1]}
+    rows = db.execute("SELECT id,name FROM project LIMIT 2").fetchall()
+    if len(rows) != 1 or any(not isinstance(value, str) for value in rows[0]):
+        raise MindPortError("Project metadata is invalid. Preserve the database for recovery.")
+    return {"id": rows[0][0], "name": rows[0][1]}
 
 
 def signature(state: dict, files: list[dict]) -> str:
@@ -143,8 +149,7 @@ def scan(db: sqlite3.Connection, root: Path) -> dict:
     return {"scanned_at": data["scanned_at"], **state}
 
 
-def inspect(db: sqlite3.Connection, root: Path,
-            observation: tuple[dict, list[dict]] | None = None) -> tuple[dict, list[dict]]:
+def read_scan(db: sqlite3.Connection) -> dict | None:
     row = db.execute("SELECT data FROM scans WHERE slot=1").fetchone()
     record = json.loads(row[0]) if row else None
     if row and (not isinstance(record, dict) or
@@ -154,6 +159,12 @@ def inspect(db: sqlite3.Connection, root: Path,
                 not isinstance(record.get("scanned_at"), str) or
                 "revision" not in record["state"]):
         raise MindPortError("Invalid stored scan. Preserve the database and run mindport scan to rebuild repository facts.")
+    return record
+
+
+def inspect(db: sqlite3.Connection, root: Path,
+            observation: tuple[dict, list[dict]] | None = None) -> tuple[dict, list[dict]]:
+    record = read_scan(db)
     state, files = observation if observation is not None else snapshot(root)
     freshness = "unscanned"
     if record:

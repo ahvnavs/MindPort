@@ -9,7 +9,7 @@ import sqlite3
 from uuid import uuid4
 
 from . import store
-from .repository import MARKER, MindPortError, excluded, git, safe_parts, snapshot
+from .repository import MARKER, MindPortError, excluded, git, read_file, safe_parts, snapshot
 
 STATES = ("planned", "active", "paused", "completed", "abandoned")
 TRANSITIONS = {
@@ -179,6 +179,16 @@ def mutate_task(db: sqlite3.Connection, key: str | None, action: str, fields: di
     return data
 
 
+def observed_absent(root: Path, path: str) -> bool:
+    try:
+        read_file(root, safe_parts(path), limit=0)
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError, MindPortError):
+        pass
+    return False
+
+
 def changes(root: Path, baseline: dict | None, observed: tuple[dict, list[dict]]) -> dict:
     current = baseline_from(observed)
     head = current["state"]["revision"]
@@ -203,10 +213,8 @@ def changes(root: Path, baseline: dict | None, observed: tuple[dict, list[dict]]
                     set(current["state"]["coverage_skipped"])) - {"missing"}
     if coverage_gap or baseline.get("manifest_omitted") or current["manifest_omitted"]:
         result["comparison"] = "partial eligible snapshots"
-        removed_label, added_label = "left-coverage", "entered-coverage"
     else:
         result["comparison"] = "eligible snapshots"
-        removed_label, added_label = "deleted", "added"
     before_counts, after_counts = Counter(before.values()), Counter(after.values())
     added_by_hash = {after[path]: path for path in sorted(added)}
     entries = [{"path": path, "kind": "modified"} for path in before.keys() & after.keys()
@@ -218,8 +226,8 @@ def changes(root: Path, baseline: dict | None, observed: tuple[dict, list[dict]]
             added.remove(target)
             entries.append({"path": target, "from": path, "kind": "possible-rename"})
         else:
-            entries.append({"path": path, "kind": removed_label})
-    entries.extend({"path": path, "kind": added_label} for path in added)
+            entries.append({"path": path, "kind": "deleted" if observed_absent(root, path) else "left-coverage"})
+    entries.extend({"path": path, "kind": "entered-coverage"} for path in added)
     safe = [entry for entry in entries if all(
         len(path.encode("utf-8")) <= 512 and not MARKER.search(path.encode("utf-8"))
         for path in (entry["path"], entry.get("from", "")))]
@@ -240,11 +248,13 @@ def public_record(data: dict, origin: str | None) -> dict:
 
 def records(db: sqlite3.Connection, key: str, kind: str | None = None) -> list[dict]:
     rows = db.execute(
-        "SELECT data,origin FROM continuity WHERE task_id=? AND (? IS NULL OR kind=?)",
+        "SELECT data,origin FROM continuity WHERE task_id=? AND (? IS NULL OR kind=?) ORDER BY rowid",
         (key, kind, kind),
     )
     items = [public_record(json.loads(data), origin) for data, origin in rows]
-    return sorted(items, key=lambda item: (item["created_at"], item.get("sequence", 0), item["id"]))
+    imported = sorted((item for item in items if "imported_from" in item),
+                      key=lambda item: (datetime.fromisoformat(item["created_at"]), item["sequence"], item["id"]))
+    return imported + [item for item in items if "imported_from" not in item]
 
 
 def record(db: sqlite3.Connection, key: str, kind: str, fields: dict) -> dict:
@@ -266,7 +276,8 @@ def checkpoint(db: sqlite3.Connection, root: Path, key: str | None, fields: dict
     return record(db, data["id"], "checkpoint", {
         **details, "provenance": "user-provided",
         "observation": {"provenance": "observed", "freshness": status["freshness"],
-                        **observed[0], **changes(root, baseline, observed)},
+                        **observed[0], **changes(root, baseline, observed),
+                        "snapshot_signature": store.signature(*observed)},
     })
 
 
@@ -289,3 +300,19 @@ def evidence_fields(fields: dict) -> dict:
             "outcome": text(fields.get("outcome"), 1024, "Reported outcome"),
             "excerpt": text(fields.get("excerpt", ""), 2048, "Evidence excerpt", optional=True),
             "exit_code": code, "checkpoint_id": checkpoint_id, "provenance": provenance}
+
+
+def evidence_alignment(item: dict, current_signature: str) -> str:
+    if item.get("imported_from") or item["provenance"] == "imported":
+        return "imported-historical"
+    signature = item.get("snapshot_signature")
+    if not signature:
+        return "unavailable"
+    if signature == current_signature:
+        return "same-eligible-snapshot"
+    return "different-eligible-snapshot"
+
+
+def evidence_status(item: dict) -> str:
+    code = item.get("exit_code")
+    return "unreported" if code is None else ("reported-zero" if code == 0 else "reported-nonzero")

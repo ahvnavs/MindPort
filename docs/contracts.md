@@ -87,8 +87,35 @@ Import only accepts version 2 JSON up to 1 MiB. Accepted fields are projected
 into the task definition and supported immutable records. Repository facts,
 presentation fields, project-wide notes, and baseline manifests are ignored.
 Imports record source IDs, never adopt the source project ID, never set task
-selection, and leave missing checkpoint references as identifiers in imported
-evidence. Exact existing IDs and bodies deduplicate. A differing body or
+selection, and require evidence checkpoint references to resolve to a checkpoint
+within the pack or already stored for the same destination task and accepted
+source scope. Older partial packs can be inspected even when their dependencies
+cannot yet be imported. Exact existing IDs and bodies deduplicate. A differing body or
 ownership conflict requires resolution outside import; the transaction applies
 nothing. Foreign project imports require `--allow-other-project` in addition
-to `--apply`. Revision match is informational and cannot verify claims.
+to `--apply`. A matching claimed project ID and revision prove neither origin
+nor authorship. A matching-ID pack that would add a task or records requires
+`--allow-unverified-source`. An exact same-project no-op needs no additional
+authorization. Dry run reports identity as unverified and never upgrades a
+legacy store. Run `mindport init` separately if an upgrade is required.
+
+The `transfer_scope` is always `selected-history`, even when all locally
+available records happen to fit. Included JSON task history records are whole.
+Inspection and import preview expose omitted counts and referenced checkpoints
+outside the artifact. New compact exports withhold linked evidence unless the
+checkpoint also fits. There is no complete history backup/export mode.
+
+Evidence records created by the audited engine retain an eligible snapshot
+fingerprint and source revision when available. Linked evidence references the
+checkpoint's sampled endpoint. Resume distinguishes a matching eligible
+snapshot, a different eligible snapshot, unavailable alignment, and imported
+historical claims. Exit codes are reported separately from free-form outcomes.
+An outcome reporting success alongside a nonzero exit code remains visible as
+an unresolved discrepancy. Alignment never verifies that a command actually ran.
+
+Local progress follows local append order and takes precedence over imported
+checkpoint timestamps for resume. Imported records remain inspectable in
+historical order and retain their provenance across exports. Tasks can receive
+new retrospective entries after closure; earlier history remains immutable.
+A newly eligible file is labeled as entering coverage. A departed file is
+labeled deleted only when safe path inspection also finds it absent.
