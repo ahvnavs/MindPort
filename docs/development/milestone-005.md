@@ -42,8 +42,11 @@ nodes and 1,008 resolved imports. It records 11 samples per operation
 on Linux x86_64 under WSL2 with four visible CPUs, Python 3.14.4 and Git
 2.53.0. The JSON records median and maximum milliseconds for map, search,
 graph construction with inspection, traversal, impact, CLI context and
-dashboard startup. First interactive Home frame latency is measured
-separately on the smaller demonstration repository. In-memory map, search,
+dashboard startup. Median timings were 229.71 ms for graph construction
+and freshness inspection, 4.76 ms for map, 72.49 ms for search, 0.02 ms for
+trace, 2.57 ms for impact, 463.51 ms for CLI resume, and 373.08 ms for
+a redirected dashboard. The first interactive Home frame on the smaller
+demonstration repository took 133.88 ms. In-memory map, search,
 trace and impact measurements use an already constructed graph.
 
 [Measured samples and environment](explorer-measurements.json) ·
@@ -55,9 +58,12 @@ MindPort has no third-party Python runtime or optional UI dependencies.
 The implementation uses Python's standard library and the existing system
 Git prerequisite. The project and wheel declare MIT. The existing setuptools
 requirement remains build-time only. Playwright/Chromium was used separately
-to rasterize captured terminal frames and is absent from package metadata.
-The installed CLI also passed the synthetic workflow under an inherited
-Linux seccomp filter denying socket creation and connection calls.
+to rasterize the terminal frames. The Playwright package declares Apache-2.0,
+its greenlet dependency declares MIT and PSF-2.0, and Chromium ships its
+license notices. These capture tools are outside the MindPort package.
+The installed CLI passed the synthetic workflow and the actual terminal
+exercise under an inherited Linux seccomp filter denying socket creation
+and connection calls.
 
 Screens render untrusted repository and memory data as escaped text. The graph
 withholds stale code facts and labels imported associations as historical.
@@ -72,8 +78,14 @@ The local suite contains 45 tests, including the 35 accepted regressions and
 The native workflow verifies source and wheel installs, the entire regression
 suite, and both demos on Linux, macOS and Windows with Python 3.11 and 3.14.
 Linux and macOS also run the pseudoterminal exercise. The native workflow
-records the tested commit and per-job results. No formal version was published.
+records the tested commit and per-job results. The first run passed both
+Linux and both Windows jobs. The macOS 3.14 job passed its tests and demos,
+then timed out at pseudoterminal shutdown. The harness now drains terminal
+output while the process exits and cleans up a child if an assertion fails.
+The macOS 3.11 job reported no executed steps in the first run.
+No formal version was published.
 
+[Initial CI run](https://github.com/ahvnavs/MindPort/actions/runs/50864989478) ·
 [Native CI results by commit](https://github.com/ahvnavs/MindPort/actions/workflows/ci.yml) ·
 [Repository commit history](https://github.com/ahvnavs/MindPort/commits/main/)
 

@@ -71,23 +71,34 @@ class Terminal:
                 return self.data.split(b"\x1b[H\x1b[2J")[-1].decode()
         raise AssertionError(f"Expected {expected!r}, received {self.data[-1000:]!r}")
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        if self.process.poll() is None:
+            self.process.kill()
+            self.process.wait()
+        os.close(self.master)
+        os.close(self.slave)
+
     def close(self, interrupt=False):
-        try:
-            if interrupt:
-                self.process.send_signal(2)
-            else:
-                self.send(b"q")
-            assert self.process.wait(timeout=5) == (130 if interrupt else 0)
-            assert termios.tcgetattr(self.slave) == self.initial
-            while select.select([self.master], [], [], 0.04)[0]:
+        if interrupt:
+            self.data = b""
+            self.process.send_signal(2)
+        else:
+            self.send(b"q")
+        # Some tty drivers block mode restoration until the master drains output.
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            if select.select([self.master], [], [], 0.05)[0]:
                 self.data += os.read(self.master, 65536)
-            assert b"\x1b[?25h\x1b[?1049l" in self.data
-        finally:
-            if self.process.poll() is None:
-                self.process.kill()
-                self.process.wait()
-            os.close(self.master)
-            os.close(self.slave)
+                continue
+            if self.process.poll() is not None:
+                break
+        result = self.process.wait(timeout=1)
+        assert result == (130 if interrupt else 0), (result, self.data[-1000:])
+        assert termios.tcgetattr(self.slave) == self.initial
+        assert b"\x1b[?25h\x1b[?1049l" in self.data
 
 
 def ansi_html(frame):
@@ -130,42 +141,42 @@ def screenshot(frames, output):
 
 def exercise(base, output):
     repo, env, _ = prepare(base)
-    terminal = Terminal(repo, env)
-    frames = {"home": terminal.frame(b"Clarify test fixture ownership")}
-    startup_ms = round((terminal.first_frame - terminal.start) * 1000, 2)
-    terminal.send(b"\t")
-    terminal.frame(b"MindPort / Repository")
-    terminal.send(b"\x1b[Z")
-    terminal.frame(b"MindPort / Home")
-    terminal.send(b"2")
-    terminal.frame(b"MindPort / Repository")
-    terminal.send(b"/refresh_token\r")
-    frames["search"] = terminal.frame(b"exact match")
-    terminal.send(b"\r")
-    frames["relationships"] = terminal.frame(b"Outgoing")
-    assert "Incoming" in frames["relationships"]
-    terminal.send(b"5")
-    terminal.frame(b"Document cache ownership")
-    terminal.send(b"6")
-    frames["timeline"] = terminal.frame(b"user-reported")
-    terminal.send(b"7")
-    frames["context"] = terminal.frame(b"Resume")
-    terminal.send(b"e")
-    terminal.frame(b"Export new JSON handoff")
-    terminal.send(str(base / "pty-handoff.json").encode() + b"\r")
-    terminal.frame(b"Wrote")
-    assert json.loads((base / "pty-handoff.json").read_bytes())["type"] == "handoff"
-    terminal.send(b"t")
-    assert "48;2;248;250;252" in terminal.frame(b"Theme: light")
-    terminal.resize(54, 12)
-    terminal.send(b"8")
-    narrow = terminal.frame(b"Help")
-    assert len(narrow.replace("\r", "").split("\n")) == 12
-    terminal.close()
-    mono = Terminal(repo, env, mono=True)
-    frame = mono.frame(b"MindPort")
-    assert not re.search(r"\x1b\[[0-9;]+m", frame)
-    mono.close(interrupt=True)
+    with Terminal(repo, env) as terminal:
+        frames = {"home": terminal.frame(b"Clarify test fixture ownership")}
+        startup_ms = round((terminal.first_frame - terminal.start) * 1000, 2)
+        terminal.send(b"\t")
+        terminal.frame(b"MindPort / Repository")
+        terminal.send(b"\x1b[Z")
+        terminal.frame(b"MindPort / Home")
+        terminal.send(b"2")
+        terminal.frame(b"MindPort / Repository")
+        terminal.send(b"/refresh_token\r")
+        frames["search"] = terminal.frame(b"exact match")
+        terminal.send(b"\r")
+        frames["relationships"] = terminal.frame(b"Outgoing")
+        assert "Incoming" in frames["relationships"]
+        terminal.send(b"5")
+        terminal.frame(b"Document cache ownership")
+        terminal.send(b"6")
+        frames["timeline"] = terminal.frame(b"user-reported")
+        terminal.send(b"7")
+        frames["context"] = terminal.frame(b"Resume")
+        terminal.send(b"e")
+        terminal.frame(b"Export new JSON handoff")
+        terminal.send(str(base / "pty-handoff.json").encode() + b"\r")
+        terminal.frame(b"Wrote")
+        assert json.loads((base / "pty-handoff.json").read_bytes())["type"] == "handoff"
+        terminal.send(b"t")
+        assert "48;2;248;250;252" in terminal.frame(b"Theme: light")
+        terminal.resize(54, 12)
+        terminal.send(b"8")
+        narrow = terminal.frame(b"Help")
+        assert len(narrow.replace("\r", "").split("\n")) == 12
+        terminal.close()
+    with Terminal(repo, env, mono=True) as mono:
+        frame = mono.frame(b"MindPort")
+        assert not re.search(r"\x1b\[[0-9;]+m", frame)
+        mono.close(interrupt=True)
     if output:
         screenshot(frames, output)
     return startup_ms
