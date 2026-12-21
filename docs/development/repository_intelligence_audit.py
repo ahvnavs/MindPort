@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import select
 import shutil
 import statistics
 import sys
@@ -98,7 +99,8 @@ def run_terminal(fixture, destination):
         tty.resize(22, 7)
         resized = observe(b"8", b"MindPort / Help", "narrow")
         assert len(resized.replace("\r", "").split("\n")) == 7
-        tty.close()
+        tty.close(key=b"q" + b"Z" * 512 + b"\n")
+        assert not select.select([tty.slave], [], [], 0)[0], "terminal input remained queued"
 
     with Terminal(f.root, f.env, mono=True) as tty:
         plain = tty.frame(b"MindPort / Home")

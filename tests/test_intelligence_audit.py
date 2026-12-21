@@ -324,7 +324,7 @@ class IntelligenceAudit(unittest.TestCase):
             self.assertNotIn(b"\x1b", mapping)
         for command in (("ui", "--snapshot"), ("search", "AuditDisplay"), ("impact", "engine/entry.py"),
                         ("resume", "--budget", "16384"), ("handoff", "--budget", "16384")):
-            data = f.cli(*command)
+            data = f.cli(*command).replace(b"\r\n", b"\n")
             self.assertIn(b"AuditDisplay", data)
             for canary in (b"\x1b", b"\x07", b"\r", b"\b", "\u202e".encode(), b"marker_audit_canary",
                            b"excluded_audit_canary"):

@@ -208,6 +208,16 @@
         "max_ms": 3.33,
         "samples": 7
       }
+    },
+    "large_fixture_pty_startup": {
+      "indexed_files": 1020,
+      "pty_home_first_frame_ms": [
+        192.97,
+        197.27,
+        197.78,
+        193.64,
+        196.05
+      ]
     }
   },
   "baseline_search": [

@@ -115,7 +115,9 @@ recorded separately. In-memory and prechecked measurements exclude scanning.
 | Resume, new process | 219.62 ms |
 | Twenty navigation and render steps in memory | 2.18 ms |
 
-The first Home frame on the small fixture took 83.90 ms. The prechecked graph
+The first Home frame on the small fixture took 83.90 ms. In a separate
+installed-wheel run, the 1,020-file workload's median time to the first Home
+frame was 196.05 ms across five CLI launches. The prechecked graph
 allocated about 11.9 MiB at peak in `tracemalloc`, excluding the checked snapshot.
 The process does not scan the repository on ordinary view navigation. Scheduled
 freshness checks still read supported content to catch same-size edits.
@@ -135,7 +137,11 @@ The suite contains 55 tests, including the 45 pre-audit tests and ten new audit
 regressions. The directory-descriptor race regression applies on POSIX.
 The CI matrix builds and installs distributions and checks both demos on
 Linux, macOS 26 Intel and Windows with Python 3.11 and 3.14. The workflow
-also contains the real POSIX and Windows terminal checks.
+also contains the real POSIX and Windows terminal checks. The initial native
+audit exposed a portability error in the control-byte assertion. It now
+normalizes structural CRLF line endings before checking for a raw carriage
+return inside application data.
+[Initial audit run](https://github.com/ahvnavs/MindPort/actions/runs/50884860287)
 [Native CI results by commit](https://github.com/ahvnavs/MindPort/actions/workflows/ci.yml) ·
 [Repository history](https://github.com/ahvnavs/MindPort/commits/main/)
 

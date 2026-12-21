@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from mindport import explore, store
 from mindport.explore_cli import load
+from mindport.repository import MindPortError
 from mindport.terminal import Session, fit
 
 
@@ -200,6 +201,11 @@ class ExplorerWorkflow(unittest.TestCase):
         session.handle("ENTER")
         with self.assertRaises(FileExistsError):
             session.handle("y")
+        with patch("mindport.terminal.Path.expanduser", side_effect=RuntimeError("unknown home")):
+            session.handle("e")
+            session.input_text = "~unknown/output.json"
+            with self.assertRaisesRegex(MindPortError, "unknown home directory"):
+                session.handle("ENTER")
         self.assertNotIn("\x1b", session.render(30, 8))
         self.assertEqual(len(session.render(30, 8).split("\r\n")), 8)
         self.assertEqual(len(session.render(90, 20).split("\r\n")), 20)

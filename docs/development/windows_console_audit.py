@@ -49,6 +49,7 @@ def bindings():
         "ReadConsoleOutputCharacterW": [w.HANDLE, w.LPWSTR, w.DWORD, Coord, ctypes.POINTER(w.DWORD)],
         "GetConsoleScreenBufferInfo": [w.HANDLE, ctypes.POINTER(ScreenInfo)],
         "GetConsoleMode": [w.HANDLE, ctypes.POINTER(w.DWORD)],
+        "PeekConsoleInputW": [w.HANDLE, ctypes.POINTER(InputRecord), w.DWORD, ctypes.POINTER(w.DWORD)],
         "GetConsoleCursorInfo": [w.HANDLE, ctypes.POINTER(CursorInfo)],
     }
     for name, arguments in signatures.items():
@@ -134,8 +135,13 @@ def run(fixture):
                 assert json.loads(destination.read_bytes())["type"] == "handoff"
                 send(kernel, input_handle, "8")
                 wait_for(kernel, child, "MindPort / Help")
-                send(kernel, input_handle, "q")
+                send(kernel, input_handle, "q" + "z" * 32)
                 assert child.wait(timeout=10) == 0
+                queued = w.DWORD()
+                pending = (InputRecord * 64)()
+                check(kernel.PeekConsoleInputW(input_handle, pending, len(pending), ctypes.byref(queued)))
+                assert all(record.event_type != 1 or record.key.character != "z"
+                           for record in pending[:queued.value]), "console keystrokes remained queued"
                 for handle, mode in zip((input_handle, output_handle), original):
                     actual = w.DWORD()
                     check(kernel.GetConsoleMode(handle, ctypes.byref(actual)))

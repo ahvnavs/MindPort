@@ -329,7 +329,10 @@ class Session:
             self.budget = int(value)
             self.navigate(6, remember=False)
         elif value:
-            target = Path(value).expanduser()
+            try:
+                target = Path(value).expanduser()
+            except RuntimeError:
+                raise MindPortError("The export path names an unknown home directory.") from None
             if not target.is_absolute():
                 target = self.root / target
             self.export_target = target
