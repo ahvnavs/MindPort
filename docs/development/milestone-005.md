@@ -84,7 +84,10 @@ then timed out at pseudoterminal shutdown. The harness now drains terminal
 output while the process exits and cleans up a child if an assertion fails.
 The terminal restores its saved flags immediately on exit. The verification
 accounts for platform normalization of default speeds and canonical-mode
-control character slots.
+control character slots. The Intel macOS run identified Darwin's transient
+`PENDIN` flag after returning to canonical input. The verification compares
+the remaining terminal flags, speeds, control characters and escape cleanup.
+[Darwin termios definitions](https://raw.githubusercontent.com/apple-oss-distributions/xnu/main/bsd/sys/termios.h)
 The macOS 3.11 job reported no executed steps in the first run.
 The macOS jobs were moved to GitHub's standard macOS 26 Intel runner
 after extended queues on the Arm runner label. No formal version was published.

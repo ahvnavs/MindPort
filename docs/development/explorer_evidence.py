@@ -102,7 +102,11 @@ class Terminal:
         restored = termios.tcgetattr(self.slave)
         # A zero input speed denotes the output speed. VMIN and VTIME only
         # affect noncanonical reads and can be normalized by the PTY driver.
-        assert restored[:4] == self.initial[:4], (restored, self.initial)
+        # Darwin sets PENDIN while switching back to canonical mode.
+        # It describes the kernel's input queue and clears on the next read.
+        pending_input = getattr(termios, "PENDIN", 0)
+        assert restored[:3] == self.initial[:3], (restored, self.initial)
+        assert (restored[3] ^ self.initial[3]) & ~pending_input == 0, (restored, self.initial)
         assert restored[5] == self.initial[5], (restored, self.initial)
         assert (restored[4] or restored[5]) == (self.initial[4] or self.initial[5]), (restored, self.initial)
         indices = set(range(len(self.initial[6])))
