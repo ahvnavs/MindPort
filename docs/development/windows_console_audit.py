@@ -1,5 +1,6 @@
 """Drive installed MindPort in an allocated native Windows console."""
 
+from contextlib import contextmanager
 import ctypes
 import json
 from ctypes import wintypes as w
@@ -44,6 +45,10 @@ class CursorInfo(ctypes.Structure):
 
 def bindings():
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.argtypes = (w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE)
+    kernel.CreateFileW.restype = w.HANDLE
+    kernel.CloseHandle.argtypes = (w.HANDLE,)
+    kernel.CloseHandle.restype = w.BOOL
     signatures = {
         "WriteConsoleInputW": [w.HANDLE, ctypes.POINTER(InputRecord), w.DWORD, ctypes.POINTER(w.DWORD)],
         "ReadConsoleOutputCharacterW": [w.HANDLE, w.LPWSTR, w.DWORD, Coord, ctypes.POINTER(w.DWORD)],
@@ -63,10 +68,32 @@ def check(result):
         raise ctypes.WinError(ctypes.get_last_error())
 
 
+def open_device(kernel, name):
+    handle = kernel.CreateFileW(name, 0xC0000000, 3, None, 3, 0, None)
+    if handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return handle
+
+
+@contextmanager
+def console_fd(kernel, name, flags):
+    handle = open_device(kernel, name)
+    try:
+        fd = msvcrt.open_osfhandle(handle, flags | os.O_BINARY)
+    except BaseException:
+        kernel.CloseHandle(handle)
+        raise
+    try:
+        yield handle, fd
+    finally:
+        os.close(fd)
+
+
 def current_screen(kernel):
-    # Open the active buffer afresh, since the application switches buffers.
-    with open("CONOUT$", "r+b", buffering=0) as output:
-        handle = msvcrt.get_osfhandle(output.fileno())
+    # CPython's console stream is directional. Win32 supplies a read handle
+    # to the active output buffer, including while alternate-screen mode is on.
+    handle = open_device(kernel, "CONOUT$")
+    try:
         info = ScreenInfo()
         check(kernel.GetConsoleScreenBufferInfo(handle, ctypes.byref(info)))
         length = info.size.x * (info.window.bottom - info.window.top + 1)
@@ -75,6 +102,8 @@ def current_screen(kernel):
         check(kernel.ReadConsoleOutputCharacterW(handle, data, length,
                                                 Coord(0, info.window.top), ctypes.byref(copied)))
         return data[:copied.value]
+    finally:
+        kernel.CloseHandle(handle)
 
 
 def wait_for(kernel, child, expected):
@@ -106,9 +135,8 @@ def run(fixture):
     if not kernel.AllocConsole():
         raise RuntimeError(f"Windows runner could not allocate a native console: {ctypes.get_last_error()}")
     try:
-        with open("CONIN$", "r+b", buffering=0) as source, open("CONOUT$", "r+b", buffering=0) as output:
-            input_handle = msvcrt.get_osfhandle(source.fileno())
-            output_handle = msvcrt.get_osfhandle(output.fileno())
+        with (console_fd(kernel, "CONIN$", os.O_RDONLY) as (input_handle, source),
+              console_fd(kernel, "CONOUT$", os.O_WRONLY) as (output_handle, output)):
             original = [w.DWORD(), w.DWORD()]
             for handle, mode in zip((input_handle, output_handle), original):
                 check(kernel.GetConsoleMode(handle, ctypes.byref(mode)))

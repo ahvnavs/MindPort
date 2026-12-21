@@ -169,7 +169,12 @@ class IntelligenceAudit(unittest.TestCase):
         for row in result["relationships"]:
             self.check_path("engine/entry.py", row, "outgoing")
         self.assertTrue(f.data("trace", "engine/a.py", "--depth", "4")["cycles"])
-        self.assertTrue(f.data("dependencies", "engine/selfref.py")["cycles"])
+        for command, direction in (("dependencies", "outgoing"), ("dependents", "incoming")):
+            self_edge = f.data(command, "engine/selfref.py")
+            self.assertTrue(self_edge["cycles"])
+            self.assertEqual([row["file"] for row in self_edge["relationships"]], ["engine/selfref.py"])
+            self.check_path("engine/selfref.py", self_edge["relationships"][0], direction)
+        self.assertEqual(f.data("impact", "engine/selfref.py")["direct_dependents"], [])
         self.assertTrue(f.data("trace", "engine/entry.py", "--depth", "1", "--limit", "1")["truncated"])
         incoming = f.data("trace", "engine/core.py", "--direction", "incoming", "--depth", "4")
         for row in incoming["relationships"]:

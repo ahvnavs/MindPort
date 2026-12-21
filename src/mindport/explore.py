@@ -259,6 +259,7 @@ class Explorer:
         paths = dict.fromkeys(starts, ())
         pending = deque(starts)
         results = []
+        reported_self = set()
         repeated = 0
         truncated = False
         while pending:
@@ -271,6 +272,13 @@ class Explorer:
                 target = relationship["to" if direction == "outgoing" else "from"]
                 if target in paths:
                     repeated += 1
+                    if limit is not None and not route and target == path and path not in reported_self:
+                        reported_self.add(path)
+                        if len(results) < limit:
+                            results.append({"file": path, "distance": 1, "path": [relationship],
+                                            "revisited": True})
+                        else:
+                            truncated = True
                     continue
                 if len(paths) >= MAX_VISITS:
                     truncated = True

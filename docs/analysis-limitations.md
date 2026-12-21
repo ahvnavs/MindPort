@@ -27,6 +27,7 @@ The scan freshness contract covers the eligible working tree and Git index.
 When it reports stale, code facts are withheld. An interactive screen labels
 freshness as of the last check. The terminal checks periodically and on demand.
 Depth and per-group output limits bound the analysis. Each reached file has
-one shortest displayed explanation. The revisit count includes converging
+one shortest displayed explanation. An explicit self-import appears once at
+the starting file. The revisit count includes converging
 paths and repeated import occurrences. Cycles are reported for the traversed
 portion of the import graph.

@@ -140,7 +140,11 @@ Linux, macOS 26 Intel and Windows with Python 3.11 and 3.14. The workflow
 also contains the real POSIX and Windows terminal checks. The initial native
 audit exposed a portability error in the control-byte assertion. It now
 normalizes structural CRLF line endings before checking for a raw carriage
-return inside application data.
+return inside application data. A subsequent Windows attempt revealed that
+CPython's directional console streams cannot open the screen buffer for
+reading and writing together. The harness now obtains the console handles
+directly from Win32 and passes the installed CLI separate input and output
+descriptors.
 [Initial audit run](https://github.com/ahvnavs/MindPort/actions/runs/50884860287)
 [Native CI results by commit](https://github.com/ahvnavs/MindPort/actions/workflows/ci.yml) ·
 [Repository history](https://github.com/ahvnavs/MindPort/commits/main/)
