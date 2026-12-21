@@ -53,3 +53,29 @@ for inspection before sharing with a downstream assistant.
 
 Exit codes are 0 for success, 1 for operational or validation failure, 2 for
 command syntax errors, and 130 for interrupts handled by the CLI.
+
+## Explore the repository
+
+| Command | Purpose | Options |
+|---|---|---|
+| `map` | Summarize indexed structure, languages, symbols and imports | `--path RELATIVE_PATH`, `--depth 1..12`, `--limit 1..200` |
+| `search QUERY` | Find indexed paths, symbols, modules and recorded memory | `--type file\|symbol\|module\|note\|task\|decision\|checkpoint`, `--limit` |
+| `dependencies REF` | Follow outgoing imports one hop | `--limit` |
+| `dependents REF` | Follow incoming imports one hop | `--limit` |
+| `trace REF` | Explore import paths across multiple hops | `--direction incoming\|outgoing`, `--depth`, `--limit` |
+| `impact REF [REF ...]` | Find potentially affected files, tests and recorded associations | `--depth`, `--limit` |
+| `ui` | Explore in a terminal or print the Home dashboard | `--snapshot`, `--theme dark\|light\|mono`, `--no-color` |
+
+Each command accepts `--json` or `--format json`. References can be full indexed
+paths, unique basenames, Python module names, symbols, or explicit result IDs.
+Full paths take precedence. Ambiguity diagnostics list up to ten explicit
+candidate IDs. Symbol and module inputs identify the containing file for import
+operations. Trace defaults to outgoing and depth 3. Impact defaults to depth
+8 and accepts up to 100 references. The result limit defaults to 30 per group.
+Run `mindport scan` when freshness is stale or unscanned. Run `mindport init`
+when opening older storage that requires migration.
+
+The UI emits an undecorated dashboard when redirected or when `CI` is set.
+Use `ui --json` to consume the dashboard programmatically. The task, history,
+show, resume and handoff commands expose the corresponding data without a TTY.
+[Keyboard reference](keyboard-shortcuts.md) · [Analysis limitations](analysis-limitations.md)

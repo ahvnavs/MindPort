@@ -84,7 +84,7 @@ def connect(root: Path, *, initialize: bool = False, write: bool = False, migrat
         db.execute("PRAGMA foreign_keys=ON")
         old_schema = db.execute("PRAGMA user_version").fetchone()[0]
         if not migrate and old_schema in (1, 2):
-            raise MindPortError("Run mindport init to upgrade storage before previewing this import.")
+            raise MindPortError("Run mindport init to upgrade storage before this read-only operation.")
         db.execute("BEGIN IMMEDIATE" if initialize or write or old_schema in (1, 2) else "BEGIN")
         version = db.execute("PRAGMA user_version").fetchone()[0]
         root_info, git_info = root.stat(), (root / ".git").stat()

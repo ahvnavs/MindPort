@@ -1,0 +1,232 @@
+"""Measure exploration and capture real pseudoterminal frames on POSIX.
+
+Screenshot capture uses an optional, separately installed Playwright/Chromium.
+The demo and performance measurements require only the installed MindPort CLI.
+"""
+
+import argparse
+import base64
+import errno
+import fcntl
+import html
+import json
+import os
+from pathlib import Path
+import platform
+import pty
+import re
+import select
+import shutil
+import statistics
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from examples.exploration_demo import prepare
+
+
+class Terminal:
+    def __init__(self, repo, env, width=112, height=27, mono=False):
+        self.master, self.slave = pty.openpty()
+        self.resize(width, height)
+        self.initial = termios.tcgetattr(self.slave)
+        clean_env = {key: value for key, value in env.items() if key not in ("CI", "NO_COLOR")}
+        if mono:
+            clean_env["NO_COLOR"] = "1"
+        self.start = time.perf_counter()
+        self.process = subprocess.Popen(["mindport", "ui"], cwd=repo, stdin=self.slave,
+                                       stdout=self.slave, stderr=self.slave,
+                                       env={**clean_env, "TERM": "xterm-256color"})
+        self.data = b""
+        self.first_frame = None
+
+    def resize(self, width, height):
+        fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
+
+    def send(self, data):
+        self.data = b""
+        os.write(self.master, data)
+
+    def frame(self, expected, timeout=10):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if not select.select([self.master], [], [], 0.1)[0]:
+                continue
+            try:
+                self.data += os.read(self.master, 65536)
+            except OSError as error:
+                if error.errno != errno.EIO:
+                    raise
+                break
+            frame = self.data.split(b"\x1b[H\x1b[2J")[-1]
+            if expected in frame and (b"q Quit" in frame or frame.count(b"\n") >= 9):
+                if self.first_frame is None:
+                    self.first_frame = time.perf_counter()
+                while select.select([self.master], [], [], 0.04)[0]:
+                    self.data += os.read(self.master, 65536)
+                return self.data.split(b"\x1b[H\x1b[2J")[-1].decode()
+        raise AssertionError(f"Expected {expected!r}, received {self.data[-1000:]!r}")
+
+    def close(self, interrupt=False):
+        try:
+            if interrupt:
+                self.process.send_signal(2)
+            else:
+                self.send(b"q")
+            assert self.process.wait(timeout=5) == (130 if interrupt else 0)
+            assert termios.tcgetattr(self.slave) == self.initial
+            while select.select([self.master], [], [], 0.04)[0]:
+                self.data += os.read(self.master, 65536)
+            assert b"\x1b[?25h\x1b[?1049l" in self.data
+        finally:
+            if self.process.poll() is None:
+                self.process.kill()
+                self.process.wait()
+            os.close(self.master)
+            os.close(self.slave)
+
+
+def ansi_html(frame):
+    """Convert only MindPort's emitted SGR color spans from captured stdout."""
+    parts = re.split(r"\x1b\[([0-9;]+)m", frame.replace("\r", ""))
+    result = [html.escape(parts[0])]
+    for style, value in zip(parts[1::2], parts[2::2]):
+        values = style.split(";")
+        if len(values) == 10 and values[:2] == ["38", "2"] and values[5:7] == ["48", "2"]:
+            foreground = ",".join(values[2:5])
+            background = ",".join(values[7:10])
+            result.append(f'<span style="color:rgb({foreground});background:rgb({background})">'
+                          f"{html.escape(value)}</span>")
+        else:
+            result.append(html.escape(value))
+    return "".join(result)
+
+
+def screenshot(frames, output):
+    from playwright.sync_api import sync_playwright
+
+    output.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1300, "height": 650}, device_scale_factor=1)
+        font = Path("/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf")
+        font_style = ""
+        if font.is_file():
+            encoded = base64.b64encode(font.read_bytes()).decode("ascii")
+            font_style = ("<style>@font-face { font-family: CaptureMono; src: url(data:font/ttf;base64,"
+                          + encoded + "); }</style>")
+        for name, frame in frames.items():
+            page.set_content(font_style + '<body style="margin:0;background:#111827;color:#e5e7eb">'
+                             '<pre style="display:inline-block;margin:0;padding:16px;font:'
+                             '16px/21px CaptureMono, monospace">' + ansi_html(frame) + "</pre>")
+            page.evaluate("document.fonts.ready")
+            page.locator("pre").screenshot(path=str(output / f"{name}.png"))
+        browser.close()
+
+
+def exercise(base, output):
+    repo, env, _ = prepare(base)
+    terminal = Terminal(repo, env)
+    frames = {"home": terminal.frame(b"Clarify test fixture ownership")}
+    startup_ms = round((terminal.first_frame - terminal.start) * 1000, 2)
+    terminal.send(b"\t")
+    terminal.frame(b"MindPort / Repository")
+    terminal.send(b"\x1b[Z")
+    terminal.frame(b"MindPort / Home")
+    terminal.send(b"2")
+    terminal.frame(b"MindPort / Repository")
+    terminal.send(b"/refresh_token\r")
+    frames["search"] = terminal.frame(b"exact match")
+    terminal.send(b"\r")
+    frames["relationships"] = terminal.frame(b"Outgoing")
+    assert "Incoming" in frames["relationships"]
+    terminal.send(b"5")
+    terminal.frame(b"Document cache ownership")
+    terminal.send(b"6")
+    frames["timeline"] = terminal.frame(b"user-reported")
+    terminal.send(b"7")
+    frames["context"] = terminal.frame(b"Resume")
+    terminal.send(b"e")
+    terminal.frame(b"Export new JSON handoff")
+    terminal.send(str(base / "pty-handoff.json").encode() + b"\r")
+    terminal.frame(b"Wrote")
+    assert json.loads((base / "pty-handoff.json").read_bytes())["type"] == "handoff"
+    terminal.send(b"t")
+    assert "48;2;248;250;252" in terminal.frame(b"Theme: light")
+    terminal.resize(54, 12)
+    terminal.send(b"8")
+    narrow = terminal.frame(b"Help")
+    assert len(narrow.replace("\r", "").split("\n")) == 12
+    terminal.close()
+    mono = Terminal(repo, env, mono=True)
+    frame = mono.frame(b"MindPort")
+    assert not re.search(r"\x1b\[[0-9;]+m", frame)
+    mono.close(interrupt=True)
+    if output:
+        screenshot(frames, output)
+    return startup_ms
+
+
+def benchmark(base, startup_ms):
+    from mindport import explore, store
+
+    repo, env, command = prepare(base)
+    os.environ["MINDPORT_HOME"] = env["MINDPORT_HOME"]
+    package = repo / "service"
+    for number in range(1000):
+        next_number = (number + 1) % 1000
+        path = package / f"component_{number:04}.py"
+        path.write_text(f"from . import component_{next_number:04}\n"
+                        + "\n".join(f"def operation_{index}(value): return value"
+                                    for index in range(12)), encoding="utf-8")
+    command("scan")
+    with store.connect(repo) as db:
+        model = explore.Explorer(db, repo)
+        cycles = 11
+
+        def measure(fn):
+            samples = []
+            for _ in range(cycles):
+                start = time.perf_counter()
+                fn()
+                samples.append((time.perf_counter() - start) * 1000)
+            return {"median_ms": round(statistics.median(samples), 2),
+                    "max_ms": round(max(samples), 2), "samples": cycles}
+
+        results = {
+            "graph_with_freshness_check": measure(lambda: explore.Explorer(db, repo)),
+            "repository_map": measure(lambda: model.repository_map(3, 30)),
+            "search": measure(lambda: model.search("operation_11", "symbol", 30)),
+            "dependency_trace": measure(lambda: model.relationships("service/component_0000.py", "outgoing", 12, 30)),
+            "impact": measure(lambda: model.impact(["service/auth.py"], 8, 30)),
+            "cli_context": measure(lambda: command("resume", "--json", "--budget", "16384")),
+            "cli_dashboard": measure(lambda: command("ui", "--snapshot")),
+        }
+    return {"environment": {"platform": platform.platform(), "python": platform.python_version(),
+                            "visible_cpus": os.cpu_count(), "git": subprocess.check_output(
+                                [shutil.which("git"), "--version"], text=True).strip()},
+            "indexed_files": len(model.files), "graph_nodes": len(model.nodes),
+            "resolved_imports": sum(map(len, model.outgoing.values())),
+            "first_home_frame_ms_small_demo": startup_ms, "measurements": results}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--measurements", type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as directory:
+        base = Path(directory).resolve()
+        startup = exercise(base / "demo", args.screenshots)
+        print(f"PTY traversal, resize, theme, export and tty restoration passed ({startup} ms to Home).")
+        if args.measurements:
+            results = benchmark(base / "benchmark", startup)
+            args.measurements.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

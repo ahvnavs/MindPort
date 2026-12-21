@@ -2,7 +2,11 @@
 
 **Switch your AI. Keep your context.**
 
-Your project's memory belongs to you, not your AI. MindPort builds a local index of a Git working tree and combines it with engineering decisions and tasks you explicitly record. A task query returns a small, evidence-linked brief you can hand to another coding agent without bringing along a conversation transcript.
+When you join an unfamiliar Git project, MindPort gives you a map of where to
+start reading. Search for an authentication symbol, follow the files that import
+it, and see which decisions and tests are connected to a proposed change.
+Record checkpoints as you work so the next session or coding assistant can pick
+up with the same task, progress, and evidence.
 
 ## Try it
 
@@ -12,17 +16,23 @@ Requires Python 3.11+ and Git. Install from this checkout with `python -m pip in
 mindport doctor
 mindport init
 mindport scan
-mindport status
-mindport note --kind decision --file auth/cache.py "Serialize token refresh per account"
-mindport note --kind task "Fix authentication failing after token refresh"
-mindport context "Fix authentication failing after token refresh" --budget 4096
-mindport handoff "Fix authentication failing after token refresh"
-mindport handoff "Fix authentication failing after token refresh" --format json --output handoff.json
+mindport map
+mindport search "authentication"
+mindport dependencies service/auth.py
+mindport impact service/auth.py
+mindport ui
 ```
+
+Replace `service/auth.py` with a path from your map. In the explorer, press
+`/` to search, use the arrow keys to move, and press Enter to open a result.
+Press `?` for help or `q` to quit. For a self-contained walkthrough, run
+`python examples/exploration_demo.py --interactive`.
+[Repository exploration tutorial](docs/exploration-tutorial.md) ·
+[Terminal screenshots](docs/development/milestone-005.md#terminal-captures)
 
 Use `mindport --repo PATH …` to select another working directory. Commands support `--json`. Handoff prints a preview unless you supply `--output`, which creates a new file and refuses overwrite. Keep export files outside your checkout if you want them excluded from later scans. `--include-source` explicitly enables bounded excerpts from matching files with unchanged fingerprints.
 
-## What the first version covers
+## What MindPort indexes
 
 - Git-visible tracked and non-ignored untracked files, with paths, sizes, fingerprints, language tags, and bounded coverage.
 - Python definitions and imports with file and line references. Local import edges are static candidates. Other languages get file-level coverage.

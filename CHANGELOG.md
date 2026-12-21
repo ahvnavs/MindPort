@@ -13,3 +13,8 @@
   transactional, explicitly authorized JSON imports.
 - Migrated local storage to schema 3 while preserving the existing project
   identity, scan, and project notes.
+
+- Added provenance-aware repository maps, unified search, dependency traces
+  and potential change-impact analysis over the existing freshness contract.
+- Added an offline terminal explorer with keyboard navigation, three themes,
+  plain dashboard snapshots, task context inspection and explicit export.

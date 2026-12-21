@@ -116,9 +116,9 @@ def render(document: dict, markdown: bool) -> bytes:
 
 
 def build(db: sqlite3.Connection, root: Path, key: str | None, budget: int,
-          *, markdown: bool, handoff: bool) -> bytes:
+          *, markdown: bool, handoff: bool, observation=None) -> bytes:
     task, baseline, origin = tasks.task(db, key)
-    observation = tasks.observation(root)
+    observation = observation if observation is not None else tasks.observation(root)
     status, files = store.inspect(db, root, observation)
     changes = tasks.changes(root, baseline, observation)
     history = tasks.records(db, task["id"])

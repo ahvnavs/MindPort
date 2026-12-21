@@ -10,3 +10,10 @@ The continuity milestone adds task scope, historical checkpoints, attributed
 verification, and explicitly imported portable task memory. Future work can
 evaluate retrieval on longer task histories and inspect interoperability of the
 portable schema before integrating it with any specific agent.
+
+The repository explorer milestone adds indexed maps, unified code and memory
+search, directional import exploration, bounded impact analysis and a local
+terminal interface. The review checkpoint focuses on resolver accuracy and
+coverage, terminal behavior across hosts, and the measured cost of refreshing
+larger repositories. Further language semantics, websites, published release
+artifacts, and agent integrations remain outside this milestone.

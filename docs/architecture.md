@@ -38,3 +38,23 @@ rename only when the content is unique at both endpoints. Git can establish
 baseline ancestry when relevant commits are available. Branched, rebased or
 shallow history can leave ancestry unavailable. The engine continues to label
 eligible endpoint differences without reconstructing missing history.
+
+## Repository exploration
+
+`explore.Explorer` projects the existing index and continuity tables in memory
+from a read-only transaction. One working-tree observation goes through
+`store.inspect` and its existing index signature check. The graph uses typed IDs
+for directories, files, Python module candidates, symbols and memory. Import
+edges use repository paths as endpoints, so an incoming edge still reads
+importer → imported. Memory edges point from the claim to a path reference.
+The projection keeps adjacency in both directions for bounded breadth-first
+traversal. A topological pass detects cycles in the portion visited. Traversal
+paths show deterministic shortest explanations and mark revisited destinations.
+
+Map output limits each group. Search uses the context engine's tokenization
+with Unicode normalization, identifier splitting, literal ranking and initials.
+The terminal state machine uses the same graph, keeps it in memory during
+navigation, and checks freshness periodically. The Context view invokes the
+existing resume generator and safe exclusive export. The terminal adapter
+handles POSIX tty modes and Windows virtual terminal output and console input.
+[Analysis limitations](analysis-limitations.md) · [Terminal design](terminal-design.md)

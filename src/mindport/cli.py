@@ -2,12 +2,12 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
 import sqlite3
 import sys
 
-from . import __version__, context, packs, store, task_cli
+from . import __version__, context, explore_cli, packs, store, task_cli
+from .presentation import safe_text, write_export
 from .repository import MARKER, MindPortError, excluded, git, root_at, safe_parts
 
 
@@ -43,6 +43,7 @@ def parser() -> argparse.ArgumentParser:
             command.add_argument("--output", "--out", type=Path, help="Write a new file instead of printing the preview")
             command.add_argument("--task", dest="task_id", help="Export task continuity by full task ID")
     task_cli.configure(commands)
+    explore_cli.configure(commands)
     return cli
 
 
@@ -66,6 +67,9 @@ def run(args: argparse.Namespace) -> None:
         emit(packs.preview(packs.read(args.pack)), args.json)
         return
     root = root_at(args.repo)
+    if args.command in explore_cli.COMMANDS:
+        explore_cli.run(root, args)
+        return
     payload = None
     write = (args.command in ("scan", "note", "checkpoint", "evidence") or
              (args.command == "task" and args.task_action not in ("list", "show")) or
@@ -108,14 +112,7 @@ def run(args: argparse.Namespace) -> None:
     if payload is None:
         emit(result, args.json)
     elif output := getattr(args, "output", None):
-        fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(payload)
-        except BaseException:
-            output.unlink(missing_ok=True)
-            raise
-        emit({"bytes_written": len(payload)}, args.json)
+        emit({"bytes_written": write_export(output, payload)}, args.json)
     else:
         sys.stdout.buffer.write(payload)
 
@@ -127,7 +124,7 @@ def main() -> int:
     except BrokenPipeError:
         return 1
     except (sqlite3.Error, json.JSONDecodeError) as error:
-        print(f"mindport: Storage error ({error}). Preserve the database and retry or restore a backup.",
+        print(f"mindport: Storage error ({safe_text(error)}). Preserve the database and retry or restore a backup.",
               file=sys.stderr)
         return 1
     except OSError as error:
@@ -135,7 +132,7 @@ def main() -> int:
               "Check permissions and whether the destination already exists.", file=sys.stderr)
         return 1
     except (MindPortError, UnicodeError, ValueError) as error:
-        print(f"mindport: {error}", file=sys.stderr)
+        print(f"mindport: {safe_text(error)}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("mindport: Interrupted.", file=sys.stderr)

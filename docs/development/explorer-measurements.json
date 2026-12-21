@@ -1,0 +1,49 @@
+{
+  "environment": {
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "visible_cpus": 4,
+    "git": "git version 2.53.0"
+  },
+  "indexed_files": 1012,
+  "graph_nodes": 14041,
+  "resolved_imports": 1008,
+  "first_home_frame_ms_small_demo": 133.88,
+  "measurements": {
+    "graph_with_freshness_check": {
+      "median_ms": 229.71,
+      "max_ms": 262.97,
+      "samples": 11
+    },
+    "repository_map": {
+      "median_ms": 4.76,
+      "max_ms": 6.08,
+      "samples": 11
+    },
+    "search": {
+      "median_ms": 72.49,
+      "max_ms": 97.03,
+      "samples": 11
+    },
+    "dependency_trace": {
+      "median_ms": 0.02,
+      "max_ms": 0.1,
+      "samples": 11
+    },
+    "impact": {
+      "median_ms": 2.57,
+      "max_ms": 3.22,
+      "samples": 11
+    },
+    "cli_context": {
+      "median_ms": 463.51,
+      "max_ms": 480.22,
+      "samples": 11
+    },
+    "cli_dashboard": {
+      "median_ms": 373.08,
+      "max_ms": 406.34,
+      "samples": 11
+    }
+  }
+}

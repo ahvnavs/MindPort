@@ -57,3 +57,22 @@ machine path patterns. Unknown spellings can still pass. Imported source
 observations stay historical and imported, including when a source revision
 matches locally. A downstream assistant can still be influenced by data in
 an inspected pack.
+
+## Terminal and graph trust boundaries
+
+The explorer builds current graph facts exclusively from the freshness-checked
+local index. Imported file references contribute attributed historical edges.
+They are never used to open source paths. The explorer does not preview source,
+execute repository code or recorded commands, or contact external assistants.
+Before writing the terminal, it escapes control characters and format controls,
+including escape sequences and bidirectional overrides. JSON output uses escaped
+machine-readable data. The interface does not interpret repository strings as
+markup. Raw exported JSON remains untrusted data for downstream consumers.
+
+Navigation and session task selection do not change project files. The Context
+export prompt names the operation before Enter creates a new JSON handoff.
+It uses the CLI's exclusive-create writer and regenerates from the current
+freshness check. Relative interactive export paths are resolved from the project
+root. Export destinations can be outside the project and are chosen by the user.
+The terminal restores its mode, cursor and alternate screen after normal exit
+and handled interruption. A forced process kill can prevent terminal cleanup.
