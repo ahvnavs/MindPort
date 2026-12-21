@@ -100,7 +100,7 @@ class ExplorerWorkflow(unittest.TestCase):
         deep = self.data("trace", "pkg/auth.py", "--depth", "2")
         self.assertTrue(deep["cycles"])
         self.assertEqual(deep["revisited_edges"], 1)
-        self.assertEqual(self.data("trace", "pkg/auth.py", "--limit", "1")["truncated"], True)
+        self.assertEqual(self.data("trace", "pkg/auth.py", "--direction", "incoming", "--limit", "1")["truncated"], True)
         self.assertIn(b"between", self.cli("trace", "pkg/auth.py", "--depth", "100000", code=2))
         self.assertIn(b"No indexed file", self.cli("dependencies", "../outside", code=1))
 
@@ -192,11 +192,14 @@ class ExplorerWorkflow(unittest.TestCase):
         target = self.base / "handoff.json"
         session.input_text = str(target)
         session.handle("ENTER")
+        self.assertFalse(target.exists())
+        session.handle("y")
         self.assertEqual(json.loads(target.read_bytes())["type"], "handoff")
         session.handle("e")
         session.input_text = str(target)
+        session.handle("ENTER")
         with self.assertRaises(FileExistsError):
-            session.handle("ENTER")
+            session.handle("y")
         self.assertNotIn("\x1b", session.render(30, 8))
         self.assertEqual(len(session.render(30, 8).split("\r\n")), 8)
         self.assertEqual(len(session.render(90, 20).split("\r\n")), 20)
@@ -274,7 +277,8 @@ class LargeGraph(unittest.TestCase):
                           "imports": [{"module": "target", "line": 1, "relationship": {"target": target}}]})
         with (patch.object(store, "inspect", return_value=({"freshness": "fresh"}, files)),
               patch.object(store, "notes", return_value=[]),
-              patch.object(explore.continuity, "tasks", return_value={"selected_task": None, "tasks": []})):
+              patch.object(explore.continuity, "tasks", return_value={"selected_task": None, "tasks": []}),
+              patch.object(explore.continuity, "project_records", return_value={})):
             model = explore.Explorer(None, None, ({}, []))
         data = model.relationships("pkg/f0000.py", "outgoing", 12, 4)
         self.assertEqual(len(data["relationships"]), 4)

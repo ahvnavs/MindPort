@@ -15,5 +15,7 @@ The repository explorer milestone adds indexed maps, unified code and memory
 search, directional import exploration, bounded impact analysis and a local
 terminal interface. The review checkpoint focuses on resolver accuracy and
 coverage, terminal behavior across hosts, and the measured cost of refreshing
-larger repositories. Further language semantics, websites, published release
-artifacts, and agent integrations remain outside this milestone.
+larger repositories. The independent audit verifies graph topology, retrieval,
+terminal behavior, and export publication against a separate fixture.
+Further language semantics, websites, published release artifacts, and agent
+integrations remain outside this milestone. [Independent audit](development/repository-intelligence-audit.md)

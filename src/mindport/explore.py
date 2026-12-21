@@ -33,7 +33,7 @@ def terms(value):
     return tokens(re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", normalized(value)))
 
 
-def match(query, value, query_terms):
+def match(query, value, query_terms, *, identifier=False):
     value = normalized(value)
     folded = value.casefold()
     if query == folded:
@@ -41,8 +41,10 @@ def match(query, value, query_terms):
     if query in folded:
         return 40, "literal substring"
     overlap = sorted(query_terms & terms(value))
-    if overlap:
-        return 10 * len(overlap), "matched terms " + ", ".join(overlap)
+    if overlap and len(overlap) * (1 if identifier else 2) >= len(query_terms):
+        complete = len(overlap) == len(query_terms)
+        return (55 if complete else 10 + 20 * len(overlap) // len(query_terms),
+                "matched terms " + ", ".join(overlap))
     if value.isidentifier() and len(query) >= 2:
         parts = re.split(r"_+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", value)
         if "".join(part[0] for part in parts if part).casefold() == query:
@@ -51,20 +53,20 @@ def match(query, value, query_terms):
 
 
 class Explorer:
-    def __init__(self, db, root, observation=None):
+    def __init__(self, db, root, observation=None, inspection=None):
         observation = snapshot(root) if observation is None else observation
-        self.status, files = store.inspect(db, root, observation)
+        self.status, files = store.inspect(db, root, observation) if inspection is None else inspection
         self.observation_signature = store.signature(*observation)
         self.files = {item["path"]: item for item in files}
         self.tasks = continuity.tasks(db)
         self.notes = store.notes(db)
         self.latest_checkpoints = {}
         self.history = []
-        for task in self.tasks["tasks"]:
-            for item in continuity.records(db, task["id"]):
+        for key, history in continuity.project_records(db).items():
+            for item in history:
                 self.history.append(item)
                 if item["kind"] == "checkpoint":
-                    self.latest_checkpoints[task["id"]] = item
+                    self.latest_checkpoints[key] = item
         self.history.sort(key=lambda item: (datetime.fromisoformat(item["created_at"]), item["task_id"],
                                             item["sequence"], item["id"]))
         self.nodes = {}
@@ -128,10 +130,17 @@ class Explorer:
                 aliases.add(f"{module}.{name}")
             for alias in sorted(aliases):
                 self.references[alias].append(symbol_key)
+        seen = set()
         for item in file.get("imports", []):
             details = {"line": item["line"], "module": item["module"]}
+            if "column" in item:
+                details["column"] = item["column"]
             details.update({name: item[name] for name in ("name", "alias", "scope") if name in item})
             target = item.get("relationship", {}).get("target")
+            occurrence = (target, *details.items())
+            if occurrence in seen:
+                continue
+            seen.add(occurrence)
             if target in self.files:
                 relationship = edge(path, target, "resolved internal import", "static inference", **details)
                 self.outgoing[path].append(relationship)
@@ -194,15 +203,21 @@ class Explorer:
         symbols = [node for node in self.nodes.values() if node["type"] == "symbol" and node["path"] in paths_set]
         edges = [relationship for path in paths for relationship in self.outgoing[path]]
         visible_ids = {node["id"] for node in visible[:limit] + symbols[:limit]}
-        visible_ids.update(f"module:{node['path']}" for node in symbols[:limit]
-                           if f"module:{node['path']}" in self.nodes)
-        structure_relationships = [item for parent in self.children if parent in visible_ids or parent == "directory:."
-                                   for item in self.children[parent] if item["to"] in visible_ids]
+        structure_relationships = [item for links in self.children.values()
+                                   for item in links if item["to"] in visible_ids
+                                   and item["type"] in ("contains", "defines")]
+        module_ids = {item["from"] for item in structure_relationships if item["from"].startswith("module:")}
+        structure_relationships.extend(item for key in sorted(module_ids)
+                                       for item in self.children[f"file:{self.nodes[key]['path']}"]
+                                       if item["to"] == key)
+        relationship_nodes = sorted({key for item in structure_relationships[:limit]
+                                     for key in (item["from"], item["to"])} - visible_ids)
         return {**self.base(), "indexed_files": len(self.files), "matching_files": len(paths),
                 "languages": dict(sorted(Counter(self.files[path]["language"] or "Unrecognized"
                                                   for path in paths).items())),
                 "structure": visible[:limit], "important_files": important,
                 "structure_relationships": structure_relationships[:limit],
+                "relationship_nodes": [self.nodes[key] for key in relationship_nodes],
                 "importance": "Ranked by incoming indexed imports, then outgoing imports and path.",
                 "symbols": symbols[:limit], "internal_dependencies": edges[:limit],
                 "unresolved_imports": sum(len(self.unresolved[path]) for path in paths),
@@ -224,12 +239,13 @@ class Explorer:
             if node["type"] not in TYPES or (kind and node["type"] != kind):
                 continue
             fields = {"label": node["label"]}
+            identifier = node["type"] in ("file", "module", "symbol")
             record = node.get("record", {})
             for name in ("goal", "description", "content", "summary", "rationale"):
                 if record.get(name):
                     fields[name] = record[name]
             score, field, reason = max((score, name, reason) for name, value in fields.items()
-                                       for score, reason in [match(query, value, query_terms)])
+                                       for score, reason in [match(query, value, query_terms, identifier=identifier)])
             if score:
                 hits.append({"id": key, "type": node["type"], "label": node["label"][:240],
                              "path": node.get("path"), "provenance": node["provenance"],
@@ -255,14 +271,6 @@ class Explorer:
                 target = relationship["to" if direction == "outgoing" else "from"]
                 if target in paths:
                     repeated += 1
-                    if limit is None:
-                        continue
-                    if len(results) < limit:
-                        # A repeated destination may be a converging path or a cycle.
-                        results.append({"file": target, "distance": len(route) + 1,
-                                        "path": [*route, relationship], "revisited": True})
-                    else:
-                        truncated = True
                     continue
                 if len(paths) >= MAX_VISITS:
                     truncated = True
@@ -342,7 +350,15 @@ class Explorer:
             claim = node["record"]
             task_key = claim.get("task_id") if node["type"] == "decision" else claim["id"]
             if node["type"] in ("task", "decision") and task_key:
-                task_paths.setdefault(task_key, item["path"])
+                path_to_task = item["path"]
+                if node["type"] == "decision":
+                    task_node = self.nodes.get(f"task:{task_key}", {})
+                    provenance = ("historical imported claim" if task_node.get("provenance") == "imported"
+                                  else "user-authored")
+                    path_to_task = [*path_to_task, edge(f"task:{task_key}", node["id"],
+                                                       "task records decision", provenance)]
+                if task_key not in task_paths or len(path_to_task) < len(task_paths[task_key]):
+                    task_paths[task_key] = path_to_task
             if claim.get("kind") in ("problem", "constraint"):
                 concerns.append(item)
         for record in self.history:
@@ -352,8 +368,10 @@ class Explorer:
                 concerns.append({"record": {**self.nodes[f"checkpoint:{record['id']}"],
                                             "label": record["blockers"]},
                                  "path": [*task_paths[record["task_id"]], relationship]})
+        unresolved = [item for path in routes for item in self.unresolved[path]]
         groups = {"direct_dependents": direct, "transitive_dependents": transitive,
-                  "recorded_associations": records, "recorded_concerns": concerns, "potential_tests": related_tests}
+                  "recorded_associations": records, "recorded_concerns": concerns, "potential_tests": related_tests,
+                  "unresolved_outgoing": unresolved}
         return {**self.base(), "files": starts, "depth": depth, "revisited_edges": repeated,
                 "coverage_limited": truncated, "direction": "incoming",
                 "cycles": self.has_cycle(routes, "incoming", depth),

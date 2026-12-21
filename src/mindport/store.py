@@ -14,6 +14,7 @@ from uuid import uuid4
 from .repository import MindPortError, snapshot
 
 SCHEMA = 3
+SCAN_ANALYSIS_VERSION = 2
 KINDS = ("decision", "task", "problem", "constraint", "observation")
 
 
@@ -144,7 +145,8 @@ def scan(db: sqlite3.Connection, root: Path) -> dict:
     checked_state, checked_files = snapshot(root)
     if signature(checked_state, checked_files) != fingerprint:
         raise MindPortError("Repository changed during scan. Retry when edits have settled.")
-    data = {"state": state, "files": files, "signature": fingerprint, "scanned_at": timestamp()}
+    data = {"state": state, "files": files, "signature": fingerprint, "scanned_at": timestamp(),
+            "analysis_version": SCAN_ANALYSIS_VERSION}
     db.execute("INSERT OR REPLACE INTO scans VALUES (1,?)", (encode(data),))
     return {"scanned_at": data["scanned_at"], **state}
 
@@ -168,7 +170,11 @@ def inspect(db: sqlite3.Connection, root: Path,
     state, files = observation if observation is not None else snapshot(root)
     freshness = "unscanned"
     if record:
-        freshness = "fresh" if signature(state, files) == record["signature"] else "stale"
+        if (record.get("analysis_version") == SCAN_ANALYSIS_VERSION and
+                signature(state, files) == record["signature"]):
+            freshness = "fresh"
+        else:
+            freshness = "stale"
     return {
         "project": project(db), "observed": state, "freshness": freshness,
         "scanned_at": record["scanned_at"] if record else None,

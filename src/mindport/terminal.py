@@ -8,12 +8,11 @@ from pathlib import Path
 import shutil
 import sqlite3
 import sys
-import textwrap
 from time import monotonic
 import unicodedata
 
 from . import continuity, packs, store
-from .explore_cli import describe_edge, load
+from .explore_cli import describe_edge, graph_from, load
 from .presentation import print_text, safe_text, write_export
 from .repository import MindPortError
 
@@ -27,7 +26,7 @@ HELP = [
     "Up/Down Move or scroll   Enter Open / expand   Esc Back",
     "/ Search   n / p Next / previous result page",
     "r Refresh from disk   t Theme   ? Help   q Quit",
-    "Context: b Change byte budget   e Export JSON handoff",
+    "Context: b Change byte budget   e Review JSON handoff export",
     "Freshness is checked at startup, periodically, on refresh, and when opening context.",
     "Run mindport scan in your shell to rebuild the saved index, then press r.",
     "Repository source is never previewed. MindPort works locally and runs no recorded commands.",
@@ -77,6 +76,32 @@ def cell_width(character):
     return 2 if unicodedata.east_asian_width(character) in ("W", "F") else 1
 
 
+def cell_wrap(value, width):
+    text = safe_text(value)
+    if not text:
+        yield ""
+        return
+    while text:
+        size = 0
+        end = 0
+        space = 0
+        seen_text = False
+        for character in text:
+            cells = cell_width(character)
+            if end and size + cells > width:
+                break
+            size += cells
+            end += 1
+            if character == " ":
+                if seen_text:
+                    space = end
+            else:
+                seen_text = True
+        split = space if end < len(text) and space else end
+        yield text[:split].rstrip()
+        text = text[split:].lstrip()
+
+
 def fit(value, width):
     result = []
     size = 0
@@ -113,9 +138,10 @@ class Session:
         self.message = ""
         self.input_mode = None
         self.input_text = ""
+        self.export_target = None
 
-    def refresh(self):
-        self.graph = load(self.root)
+    def adopt(self, graph):
+        self.graph = graph
         self.artifact = None
         self.detail = None
         self.stack.clear()
@@ -126,34 +152,44 @@ class Session:
         self.search()
         self.message = f"Index checked: {self.graph.status['freshness']}"
 
+    def refresh(self):
+        self.adopt(load(self.root))
+
+    def changed(self, observation, status):
+        previous = self.graph.status
+        return (store.signature(*observation) != self.graph.observation_signature or
+                any(status[field] != previous[field] for field in ("freshness", "scanned_at", "indexed_revision")))
+
     def check_freshness(self):
         with store.connect(self.root, migrate=False) as db:
             observation = continuity.observation(self.root)
-            status, _ = store.inspect(db, self.root, observation)
-        previous = self.graph.status
-        if (store.signature(*observation) != self.graph.observation_signature or
-                any(status[field] != previous[field] for field in ("freshness", "scanned_at", "indexed_revision"))):
-            self.refresh()
-            self.navigate(self.view, remember=False)
+            inspection = store.inspect(db, self.root, observation)
+            if not self.changed(observation, inspection[0]):
+                return
+            self.adopt(graph_from(db, self.root, observation, inspection))
+        self.navigate(self.view, remember=False)
 
     def search(self):
         self.search_results = []
         self.search_omitted = 0
         self.search_error = ""
         if self.query:
-            result = self.graph.search(self.query, limit=200)
-            self.search_results = result["results"]
-            self.search_omitted = result["omitted"]
+            try:
+                result = self.graph.search(self.query, limit=200)
+            except MindPortError as error:
+                self.search_error = str(error)
+            else:
+                self.search_results = result["results"]
+                self.search_omitted = result["omitted"]
 
     def context(self, handoff=False):
         if self.task_id is None:
             raise MindPortError("Select a task in Tasks or start one from the shell.")
         with store.connect(self.root, migrate=False) as db:
             observation = continuity.observation(self.root)
-            status, _ = store.inspect(db, self.root, observation)
-            if (status["freshness"] != self.graph.status["freshness"] or
-                    store.signature(*observation) != self.graph.observation_signature):
-                self.refresh()
+            inspection = store.inspect(db, self.root, observation)
+            if self.changed(observation, inspection[0]):
+                self.adopt(graph_from(db, self.root, observation, inspection))
             return packs.build(db, self.root, self.task_id, self.budget,
                                markdown=False, handoff=handoff, observation=observation)
 
@@ -165,12 +201,15 @@ class Session:
         self.index = self.offset = 0
         self.detail = None
         if view == 6:
-            self.context_error = ""
-            try:
-                self.artifact = self.context()
-            except MindPortError as error:
-                self.artifact = None
-                self.context_error = str(error)
+            self.preview_context()
+
+    def preview_context(self):
+        self.context_error = ""
+        self.artifact = None
+        try:
+            self.artifact = self.context()
+        except MindPortError as error:
+            self.context_error = str(error)
 
     def tree(self):
         pending = [(0, "directory:.")]
@@ -283,10 +322,7 @@ class Session:
         if mode == "Search":
             self.query = value
             self.navigate(3)
-            try:
-                self.search()
-            except MindPortError as error:
-                self.search_error = str(error)
+            self.search()
         elif mode == "Budget in bytes":
             if not value.isascii() or not value.isdecimal() or not 1 <= int(value) <= packs.MAX_BYTES:
                 raise MindPortError("Enter a budget from 1 to 1048576.")
@@ -296,13 +332,29 @@ class Session:
             target = Path(value).expanduser()
             if not target.is_absolute():
                 target = self.root / target
-            payload = self.context(handoff=True)
-            size = write_export(target, payload)
-            self.message = f"Wrote {size} bytes to {target}"
+            self.export_target = target
+            self.offset = 0
+
+    def confirm_export(self):
+        target = self.export_target
+        self.export_target = None
+        payload = self.context(handoff=True)
+        size = write_export(target, payload)
+        self.message = f"Wrote {size} bytes to {target}"
 
     def handle(self, key):
+        if key in ("EOF", "CTRL_C"):
+            return False
+        if self.export_target is not None:
+            if key == "y":
+                self.confirm_export()
+            elif key == "ESC":
+                self.export_target = None
+            elif key in ("UP", "DOWN"):
+                self.offset = max(0, self.offset + (1 if key == "DOWN" else -1))
+            return True
         if self.input_mode:
-            if key in ("ESC", "CTRL_C"):
+            if key == "ESC":
                 self.input_mode = None
             elif key == "ENTER":
                 self.enter_input()
@@ -311,7 +363,7 @@ class Session:
             elif len(key) == 1 and key.isprintable() and len(self.input_text) < 512:
                 self.input_text += key
             return True
-        if key in ("q", "CTRL_C"):
+        if key == "q":
             return False
         if key in ("TAB", "BACKTAB"):
             self.navigate((self.view + (1 if key == "TAB" else -1)) % len(VIEWS))
@@ -330,8 +382,10 @@ class Session:
             self.message = f"Theme: {self.theme}" if self.allow_color else "Theme: monochrome (color disabled)"
         elif key in ("ESC", "LEFT") and self.stack:
             self.view, self.index, self.offset, self.detail, self.subject = self.stack.pop()
+            if self.view == 6 and not self.detail:
+                self.preview_context()
         elif self.view == 6 and not self.detail and key in ("b", "e"):
-            self.prompt("Budget in bytes" if key == "b" else "Export new JSON handoff to path (Enter writes)")
+            self.prompt("Budget in bytes" if key == "b" else "Export new JSON handoff to path (Enter reviews)")
         else:
             lines, rows = self.content()
             if key in ("UP", "DOWN"):
@@ -374,14 +428,16 @@ class Session:
         shortcuts = "  ".join(f"{index} {name}" for index, name in enumerate(VIEWS, 1))
         footer = (f"{self.input_mode}> {self.input_text}" if self.input_mode else
                   self.message or "Tab Views  Up/Down Move  Enter Open  / Search  ? Help  q Quit")
+        if self.export_target is not None:
+            lines, rows = ["Create a new JSON handoff", str(self.export_target)], []
+            footer = "y Write  Esc Cancel  Up/Down Scroll"
         if height <= 3:
             return "\r\n".join([line(header, 1), line(footer, 1)][:height])
         screen = [line(header, 1)]
         if width >= 78 and height >= 7:
             screen.append(line(shortcuts, 1))
         available = height - len(screen) - 1
-        wrapped = [part for value in lines for part in textwrap.wrap(safe_text(value), width,
-                                                                     replace_whitespace=False) or [""]]
+        wrapped = [part for value in lines for part in cell_wrap(value, width)]
         if rows and (not self.detail or self.detail.startswith("links:")):
             introduction = wrapped[:min(3, max(0, available - 1))]
             screen.extend(line(value) for value in introduction)
@@ -392,7 +448,7 @@ class Session:
                 screen.append(line(("> " if index == self.index else "  ") + value,
                                    2 if index == self.index else 0))
         else:
-            wrapped.extend(format_record([label for _, label in rows]) if rows else [])
+            wrapped.extend(part for _, label in rows for part in cell_wrap(label, width))
             self.offset = min(self.offset, max(0, len(wrapped) - available))
             screen.extend(line(value) for value in wrapped[self.offset:self.offset + available])
         screen.extend(line("") for _ in range(height - len(screen) - 1))
@@ -402,7 +458,7 @@ class Session:
 ESCAPES = {"[A": "UP", "[B": "DOWN", "[C": "RIGHT", "[D": "LEFT", "[Z": "BACKTAB",
            "OA": "UP", "OB": "DOWN", "OC": "RIGHT", "OD": "LEFT"}
 KEYS = {"\r": "ENTER", "\n": "ENTER", "\t": "TAB", "\x7f": "BACKSPACE",
-        "\b": "BACKSPACE", "\x03": "CTRL_C", "\x1b": "ESC"}
+        "\b": "BACKSPACE", "\x03": "CTRL_C", "\x04": "EOF", "\x1b": "ESC"}
 
 
 @contextmanager
@@ -417,9 +473,11 @@ def terminal_input():
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.GetConsoleMode.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
         kernel.SetConsoleMode.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        kernel.FlushConsoleInputBuffer.argtypes = (wintypes.HANDLE,)
         handle = msvcrt.get_osfhandle(sys.stdout.fileno())
+        input_handle = msvcrt.get_osfhandle(sys.stdin.fileno())
         mode = wintypes.DWORD()
-        if not kernel.GetConsoleMode(handle, ctypes.byref(mode)) or not kernel.SetConsoleMode(handle, mode.value | 4):
+        if not kernel.GetConsoleMode(handle, ctypes.byref(mode)) or not kernel.SetConsoleMode(handle, mode.value | 5):
             raise MindPortError("This console cannot enable terminal controls. Use mindport ui --snapshot.")
 
         def key():
@@ -435,6 +493,7 @@ def terminal_input():
         try:
             yield key
         finally:
+            kernel.FlushConsoleInputBuffer(input_handle)
             kernel.SetConsoleMode(handle, mode.value)
         return
 
@@ -460,7 +519,7 @@ def terminal_input():
                 return None
             block = os.read(fd, 256)
             if not block:
-                return "CTRL_C"
+                return "EOF"
             pending.extend(decoder.decode(block))
         while pending:
             value = pending.popleft()
@@ -492,7 +551,10 @@ def terminal_input():
         tty.setcbreak(fd)
         yield key
     finally:
-        termios.tcsetattr(fd, termios.TCSANOW, previous)
+        try:
+            termios.tcflush(fd, termios.TCIFLUSH)
+        finally:
+            termios.tcsetattr(fd, termios.TCSANOW, previous)
 
 
 def run(root, args):

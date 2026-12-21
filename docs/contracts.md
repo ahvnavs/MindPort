@@ -123,10 +123,14 @@ labeled deleted only when safe path inspection also finds it absent.
 ## Exploration projections
 
 The explorer reads the existing schema and emits transient JSON projections.
-The stored index and portable task-handoff formats retain their existing
-versions. Files and symbols appear only when the local scan is fresh.
+Stored scans carry an analysis version. Scans from the previous version are
+stale until rebuilt. The database schema, observation signature and portable
+task-handoff format keep their existing versions. Files and symbols appear only
+when the local scan is fresh.
 A resolved import has `from` (importer path), `to` (imported path), `type`,
-`provenance`, source line and import text. Unresolved import candidates have
+`provenance`, source line, zero-based UTF-8 byte column and import text.
+The column distinguishes separate import occurrences on the same line.
+Unresolved import candidates have
 `to: null` and a separate reason. Structure uses graph node IDs. Recorded
 associations carry an indexed flag for path availability and identify their
 claim provenance. Omission counts and traversal flags report output bounds.

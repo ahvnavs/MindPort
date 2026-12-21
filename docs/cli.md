@@ -72,8 +72,17 @@ Full paths take precedence. Ambiguity diagnostics list up to ten explicit
 candidate IDs. Symbol and module inputs identify the containing file for import
 operations. Trace defaults to outgoing and depth 3. Impact defaults to depth
 8 and accepts up to 100 references. The result limit defaults to 30 per group.
+Traversal returns each reached file once along a shortest path. Revisit counts
+and cycle flags describe additional paths. Impact includes unresolved outgoing
+candidates on visited files in a separate group. Map JSON includes
+`relationship_nodes` for edge endpoints outside the displayed structure
+and symbol lists.
 Run `mindport scan` when freshness is stale or unscanned. Run `mindport init`
-when opening older storage that requires migration.
+when opening older storage that requires migration. Upgrading the scan analysis
+format requires a new `mindport scan`. Stored task records remain accessible.
+Export destinations require an existing directory, without linked components,
+on a filesystem that supports hard links. In the UI, review the destination
+with Enter and press `y` to publish.
 
 The UI emits an undecorated dashboard when redirected or when `CI` is set.
 Use `ui --json` to consume the dashboard programmatically. The task, history,

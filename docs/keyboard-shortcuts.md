@@ -13,10 +13,10 @@
 | `r` | Recheck the saved scan and reload memory |
 | `s` | Use the highlighted task for Context during this session |
 | `b` | Enter a byte budget in Context |
-| `e` | Enter a new export path in Context. Enter creates the handoff. |
+| `e` | Enter a new export path in Context. Enter reviews the destination and `y` confirms publication. |
 | `t` | Cycle dark, light and monochrome |
 | `?` | Open Help |
-| `q` / Ctrl+C | Quit or interrupt |
+| `q` / Ctrl+C / Ctrl+D | Quit, interrupt, or exit on end of input |
 
 Run `mindport scan` from the shell to rebuild a stale index. Navigation inside
 the explorer does not write repository files. Use `mindport ui --snapshot` for

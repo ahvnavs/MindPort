@@ -49,10 +49,13 @@ edges use repository paths as endpoints, so an incoming edge still reads
 importer → imported. Memory edges point from the claim to a path reference.
 The projection keeps adjacency in both directions for bounded breadth-first
 traversal. A topological pass detects cycles in the portion visited. Traversal
-paths show deterministic shortest explanations and mark revisited destinations.
+paths show one deterministic shortest explanation per reached file. A revisit
+counter and cycle flag retain information about additional edges.
 
 Map output limits each group. Search uses the context engine's tokenization
 with Unicode normalization, identifier splitting, literal ranking and initials.
+Code matches require complete token coverage when literal matching fails.
+The projection collects project history in one ordered query.
 The terminal state machine uses the same graph, keeps it in memory during
 navigation, and checks freshness periodically. The Context view invokes the
 existing resume generator and safe exclusive export. The terminal adapter

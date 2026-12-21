@@ -31,3 +31,9 @@ jobs:
       - name: Exercise the actual terminal explorer
         if: runner.os != 'Windows'
         run: python docs/development/explorer_evidence.py
+      - name: Exercise Windows native console
+        if: runner.os == 'Windows'
+        run: python docs/development/windows_console_audit.py
+      - name: Audit populated terminal, stale refresh, export and failure cleanup
+        if: runner.os != 'Windows'
+        run: python docs/development/repository_intelligence_audit.py

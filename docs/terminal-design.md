@@ -3,7 +3,7 @@
 The explorer uses a single responsive view with a status heading, content
 area and command footer. Wide terminals show the numbered view shortcuts.
 Narrow terminals prioritize the active view, selected row and Help shortcut.
-Long details can be scrolled. Selection uses a visible `>` marker in every
+Long details and export destinations wrap by terminal cell width and can be scrolled. Selection uses a visible `>` marker in every
 theme, including monochrome. Freshness and provenance appear as text.
 
 | Role | Dark | Light |

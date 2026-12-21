@@ -47,6 +47,7 @@ class Terminal:
         self.first_frame = None
 
     def resize(self, width, height):
+        self.height = height
         fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
 
     def send(self, data):
@@ -65,7 +66,7 @@ class Terminal:
                     raise
                 break
             frame = self.data.split(b"\x1b[H\x1b[2J")[-1]
-            if expected in frame and (b"q Quit" in frame or frame.count(b"\n") >= 9):
+            if expected in frame and frame.count(b"\n") >= self.height - 1:
                 if self.first_frame is None:
                     self.first_frame = time.perf_counter()
                 while select.select([self.master], [], [], 0.04)[0]:
@@ -83,12 +84,12 @@ class Terminal:
         os.close(self.master)
         os.close(self.slave)
 
-    def close(self, interrupt=False):
+    def close(self, interrupt=False, *, key=b"q", expected=None):
         if interrupt:
             self.data = b""
             self.process.send_signal(2)
-        else:
-            self.send(b"q")
+        elif key is not None:
+            self.send(key)
         # Some tty drivers block mode restoration until the master drains output.
         end = time.monotonic() + 10
         while time.monotonic() < end:
@@ -98,7 +99,9 @@ class Terminal:
             if self.process.poll() is not None:
                 break
         result = self.process.wait(timeout=1)
-        assert result == (130 if interrupt else 0), (result, self.data[-1000:])
+        if expected is None:
+            expected = 130 if interrupt else 0
+        assert result == expected, (result, self.data[-1000:])
         restored = termios.tcgetattr(self.slave)
         # A zero input speed denotes the output speed. VMIN and VTIME only
         # affect noncanonical reads and can be normalized by the PTY driver.
@@ -113,7 +116,7 @@ class Terminal:
         if self.initial[3] & termios.ICANON:
             indices -= {termios.VMIN, termios.VTIME} - {termios.VEOF, termios.VEOL}
         assert all(restored[6][slot] == self.initial[6][slot] for slot in indices), (restored, self.initial)
-        assert b"\x1b[?25h\x1b[?1049l" in self.data
+        assert b"\x1b[0m\x1b[?2004l\x1b[?25h\x1b[?1049l" in self.data
 
 
 def ansi_html(frame):
@@ -179,6 +182,8 @@ def exercise(base, output):
         terminal.send(b"e")
         terminal.frame(b"Export new JSON handoff")
         terminal.send(str(base / "pty-handoff.json").encode() + b"\r")
+        terminal.frame(b"Create a new JSON handoff")
+        terminal.send(b"y")
         terminal.frame(b"Wrote")
         assert json.loads((base / "pty-handoff.json").read_bytes())["type"] == "handoff"
         terminal.send(b"t")

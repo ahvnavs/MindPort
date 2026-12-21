@@ -11,8 +11,13 @@ from .presentation import safe_text, write_export
 from .repository import MARKER, MindPortError, excluded, git, root_at, safe_parts
 
 
+class TerminalArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        super().error(safe_text(message))
+
+
 def parser() -> argparse.ArgumentParser:
-    cli = argparse.ArgumentParser(description="MindPort — Switch your AI. Keep your context.")
+    cli = TerminalArgumentParser(description="MindPort — Switch your AI. Keep your context.")
     cli.add_argument("--version", action="version", version=f"mindport {__version__}")
     cli.add_argument("--repo", type=Path, default=Path.cwd(), help="Git working directory")
     commands = cli.add_subparsers(dest="command", required=True)
@@ -128,7 +133,7 @@ def main() -> int:
               file=sys.stderr)
         return 1
     except OSError as error:
-        print(f"mindport: Filesystem operation failed ({error.strerror or type(error).__name__}). "
+        print(f"mindport: Filesystem operation failed ({safe_text(error.strerror or type(error).__name__)}). "
               "Check permissions and whether the destination already exists.", file=sys.stderr)
         return 1
     except (MindPortError, UnicodeError, ValueError) as error:

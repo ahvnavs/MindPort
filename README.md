@@ -30,7 +30,7 @@ Press `?` for help or `q` to quit. For a self-contained walkthrough, run
 [Repository exploration tutorial](docs/exploration-tutorial.md) ·
 [Terminal screenshots](docs/development/milestone-005.md#terminal-captures)
 
-Use `mindport --repo PATH …` to select another working directory. Commands support `--json`. Handoff prints a preview unless you supply `--output`, which creates a new file and refuses overwrite. Keep export files outside your checkout if you want them excluded from later scans. `--include-source` explicitly enables bounded excerpts from matching files with unchanged fingerprints.
+Use `mindport --repo PATH …` to select another working directory. Commands support `--json`. Handoff prints a preview unless you supply `--output`, which publishes a complete artifact at a new path and refuses overwrite. Keep export files outside your checkout if you want them excluded from later scans. `--include-source` explicitly enables bounded excerpts from matching files with unchanged fingerprints.
 
 ## What MindPort indexes
 
@@ -40,7 +40,7 @@ Use `mindport --repo PATH …` to select another working directory. Commands sup
 - A SQLite snapshot with freshness checks and separate decisions, tasks, problems, constraints, and observations.
 - Deterministic lexical retrieval and versioned JSON or Markdown exports with exact UTF-8 byte limits.
 
-The CLI works offline. It skips common secret paths, sensitive markers, links, binary data, non-UTF-8 content, and files above configured internal scan bounds. Sensitive data can still appear in ordinary paths, source, metadata, or notes. Inspect exports before sharing. Working-tree counts cover eligible raw file contents, and freshness is scoped to the scan policy. Stale indexed facts are withheld from exports until you scan again.
+The CLI works offline. It skips common secret paths, sensitive markers, links, binary data, non-UTF-8 content, and files above configured internal scan bounds. Sensitive data can still appear in ordinary paths, source, metadata, or notes. Inspect exports before sharing. Working-tree counts cover eligible raw file contents, and freshness is scoped to the scan policy. Stale indexed facts are withheld until you scan again, including after an update to the analysis contract.
 
 By default, the database lives under `$XDG_STATE_HOME/mindport` or `~/.local/state/mindport`. Set `MINDPORT_HOME` to use another private canonical directory outside the checkout. Repository moves and separate clones get separate path-keyed stores.
 

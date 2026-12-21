@@ -53,12 +53,16 @@ def configure(commands):
                 command.add_argument("--direction", choices=("incoming", "outgoing"), default="outgoing")
 
 
+def graph_from(db, root, observation=None, inspection=None):
+    try:
+        return explore.Explorer(db, root, observation, inspection)
+    except (KeyError, TypeError, IndexError, AttributeError):
+        raise MindPortError("Invalid explorer data. Preserve the database and restore a known-good backup.") from None
+
+
 def load(root):
     with store.connect(root, migrate=False) as db:
-        try:
-            return explore.Explorer(db, root)
-        except (KeyError, TypeError, IndexError, AttributeError):
-            raise MindPortError("Invalid explorer data. Preserve the database and restore a known-good backup.") from None
+        return graph_from(db, root)
 
 
 def run(root, args):
@@ -125,7 +129,7 @@ def readable(result):
         if not result["relationships"]:
             yield "No resolved relationships in this direction."
         for item in result["relationships"]:
-            yield f"  {item['file']} • {item['distance']} hop(s)" + (" (revisited)" if item["revisited"] else "")
+            yield f"  {item['file']} • {item['distance']} hop(s)"
             yield from ("    " + describe_edge(step) for step in item["path"])
         yield "Unresolved outgoing candidates"
         yield from ("  " + describe_edge(item) for item in result["unresolved_outgoing"])
@@ -148,6 +152,9 @@ def readable(result):
                 else:
                     yield "  " + item["file"] + (f" [{item['reason']}]" if item.get("reason") else "")
                 yield from ("    " + describe_edge(step) for step in item["path"])
+        if result["unresolved_outgoing"]:
+            yield "Unresolved outgoing candidates on associated files"
+            yield from ("  " + describe_edge(item) for item in result["unresolved_outgoing"])
     if result.get("revisited_edges"):
         yield f"Revisited edges: {result['revisited_edges']}"
     if result.get("cycles"):

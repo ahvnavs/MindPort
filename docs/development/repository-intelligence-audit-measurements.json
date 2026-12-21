@@ -1,0 +1,331 @@
+{
+  "environment": {
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "cpus": 4,
+    "git": "git version 2.53.0"
+  },
+  "interactive": {
+    "first_home_frame_ms": 83.9,
+    "verified_views": [
+      "context",
+      "export-review",
+      "help",
+      "home",
+      "light",
+      "monochrome",
+      "narrow",
+      "relationships",
+      "repository",
+      "search",
+      "stale",
+      "tasks",
+      "timeline"
+    ],
+    "normal_exit": true,
+    "interrupt": true,
+    "eof_during_prompt": true,
+    "application_error_cleanup": true,
+    "same_size_edit_detected_live": true,
+    "outside_export_confirmed": true,
+    "existing_destination_preserved": true
+  },
+  "search": [
+    {
+      "query": "refreshToken",
+      "expected": [
+        "refreshToken"
+      ],
+      "top_five": [
+        "refreshToken"
+      ],
+      "relevant": 1,
+      "irrelevant": 0
+    },
+    {
+      "query": "refresh_token",
+      "expected": [
+        "refreshToken"
+      ],
+      "top_five": [
+        "refreshToken"
+      ],
+      "relevant": 1,
+      "irrelevant": 0
+    },
+    {
+      "query": "rotate_n",
+      "expected": [
+        "rotate_nonce"
+      ],
+      "top_five": [
+        "rotate_nonce"
+      ],
+      "relevant": 1,
+      "irrelevant": 0
+    },
+    {
+      "query": "cafe\u0301",
+      "expected": [
+        "caf\u00e9"
+      ],
+      "top_five": [
+        "caf\u00e9"
+      ],
+      "relevant": 1,
+      "irrelevant": 0
+    },
+    {
+      "query": "engine/nested/jobs.py",
+      "expected": [
+        "engine/nested/jobs.py"
+      ],
+      "top_five": [
+        "engine/nested/jobs.py"
+      ],
+      "relevant": 1,
+      "irrelevant": 0
+    },
+    {
+      "query": "twin",
+      "expected": [
+        "module:src/twin.py",
+        "module:twin.py"
+      ],
+      "top_five": [
+        "module:src/twin.py",
+        "module:twin.py"
+      ],
+      "relevant": 2,
+      "irrelevant": 0
+    },
+    {
+      "query": "obsolete nonce rotation",
+      "expected": [
+        "Harden engine rotation"
+      ],
+      "top_five": [
+        "Harden engine rotation"
+      ],
+      "relevant": 1,
+      "irrelevant": 0
+    },
+    {
+      "query": "nonce rotation policy",
+      "expected": [
+        "Reviewed nonce rotation policy"
+      ],
+      "top_five": [
+        "Reviewed nonce rotation policy"
+      ],
+      "relevant": 1,
+      "irrelevant": 0
+    },
+    {
+      "query": "refresh token rotation",
+      "expected": [
+        "Prefer refresh token rotation"
+      ],
+      "top_five": [
+        "Prefer refresh token rotation",
+        "Refresh token design in marketing style guide",
+        "Retain refresh token reuse for legacy clients"
+      ],
+      "relevant": 1,
+      "irrelevant": 2
+    },
+    {
+      "query": "unrelated_z39",
+      "expected": [],
+      "top_five": [],
+      "relevant": 0,
+      "irrelevant": 0
+    }
+  ],
+  "performance": {
+    "indexed_files": 1020,
+    "nodes": 14063,
+    "resolved_import_occurrences": 1011,
+    "prechecked_graph_peak_python_allocated_bytes": 12488109,
+    "measurements": {
+      "scan_new_process": {
+        "median_ms": 492.35,
+        "first_ms": 574.8,
+        "max_ms": 574.8,
+        "samples": 3
+      },
+      "status_new_process": {
+        "median_ms": 177.12,
+        "first_ms": 188.49,
+        "max_ms": 188.49,
+        "samples": 7
+      },
+      "map_new_process": {
+        "median_ms": 239.37,
+        "first_ms": 245.97,
+        "max_ms": 257.16,
+        "samples": 7
+      },
+      "resume_new_process": {
+        "median_ms": 219.62,
+        "first_ms": 220.89,
+        "max_ms": 257.41,
+        "samples": 7
+      },
+      "graph_prechecked": {
+        "median_ms": 68.14,
+        "first_ms": 69.08,
+        "max_ms": 78.32,
+        "samples": 7
+      },
+      "map_in_memory": {
+        "median_ms": 7.25,
+        "first_ms": 8.81,
+        "max_ms": 8.81,
+        "samples": 7
+      },
+      "search_in_memory": {
+        "median_ms": 52.51,
+        "first_ms": 51.78,
+        "max_ms": 56.2,
+        "samples": 7
+      },
+      "trace_in_memory": {
+        "median_ms": 0.02,
+        "first_ms": 0.07,
+        "max_ms": 0.09,
+        "samples": 7
+      },
+      "impact_in_memory": {
+        "median_ms": 1.81,
+        "first_ms": 1.81,
+        "max_ms": 2.44,
+        "samples": 7
+      },
+      "twenty_navigation_steps_in_memory": {
+        "median_ms": 2.18,
+        "first_ms": 2.28,
+        "max_ms": 3.33,
+        "samples": 7
+      }
+    }
+  },
+  "baseline_search": [
+    {
+      "query": "refreshToken",
+      "expected": [
+        "refreshToken"
+      ],
+      "top_five": [
+        "refreshToken",
+        "token_display"
+      ],
+      "relevant": 1,
+      "irrelevant": 1
+    },
+    {
+      "query": "refresh_token",
+      "expected": [
+        "refreshToken"
+      ],
+      "top_five": [
+        "refreshToken",
+        "token_display"
+      ],
+      "relevant": 1,
+      "irrelevant": 1
+    },
+    {
+      "query": "rotate_n",
+      "expected": [
+        "rotate_nonce"
+      ],
+      "top_five": [
+        "rotate_nonce"
+      ],
+      "relevant": 1,
+      "irrelevant": 0
+    },
+    {
+      "query": "cafe\u0301",
+      "expected": [
+        "caf\u00e9"
+      ],
+      "top_five": [
+        "caf\u00e9"
+      ],
+      "relevant": 1,
+      "irrelevant": 0
+    },
+    {
+      "query": "engine/nested/jobs.py",
+      "expected": [
+        "engine/nested/jobs.py"
+      ],
+      "top_five": [
+        "engine/nested/jobs.py",
+        "engine/nested/__init__.py",
+        "engine/__init__.py",
+        "engine/a.py",
+        "engine/ambiguous.py"
+      ],
+      "relevant": 1,
+      "irrelevant": 4
+    },
+    {
+      "query": "twin",
+      "expected": [
+        "module:src/twin.py",
+        "module:twin.py"
+      ],
+      "top_five": [
+        "module:src/twin.py",
+        "module:twin.py"
+      ],
+      "relevant": 2,
+      "irrelevant": 0
+    },
+    {
+      "query": "obsolete nonce rotation",
+      "expected": [
+        "Harden engine rotation"
+      ],
+      "top_five": [
+        "Harden engine rotation"
+      ],
+      "relevant": 1,
+      "irrelevant": 0
+    },
+    {
+      "query": "nonce rotation policy",
+      "expected": [
+        "Reviewed nonce rotation policy"
+      ],
+      "top_five": [
+        "Reviewed nonce rotation policy"
+      ],
+      "relevant": 1,
+      "irrelevant": 0
+    },
+    {
+      "query": "refresh token rotation",
+      "expected": [
+        "Prefer refresh token rotation"
+      ],
+      "top_five": [
+        "Prefer refresh token rotation",
+        "Refresh token design in marketing style guide",
+        "Retain refresh token reuse for legacy clients"
+      ],
+      "relevant": 1,
+      "irrelevant": 2
+    },
+    {
+      "query": "unrelated_z39",
+      "expected": [],
+      "top_five": [],
+      "relevant": 0,
+      "irrelevant": 0
+    }
+  ]
+}

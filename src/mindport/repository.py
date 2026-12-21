@@ -199,7 +199,7 @@ def analyze(path: str, content: str, language: str | None) -> dict:
             elif isinstance(node, (ast.Import, ast.ImportFrom)):
                 for alias in node.names:
                     module = alias.name if isinstance(node, ast.Import) else "." * node.level + (node.module or "")
-                    item = {"module": module, "line": node.lineno}
+                    item = {"module": module, "line": node.lineno, "column": alias.col_offset}
                     if isinstance(node, ast.ImportFrom):
                         item["name"] = alias.name
                     if not scope:
@@ -239,15 +239,30 @@ def resolve_imports(files: list[dict]) -> None:
     for file in files:
         if file["language"] == "Python" and (name := module_name(file["path"])):
             modules.setdefault(name, []).append(file)
+    def is_package(entry):
+        return PurePosixPath(entry["path"]).stem == "__init__"
+
+    def bad_ancestor(name):
+        parent = name.rpartition(".")[0]
+        while parent:
+            matches = modules.get(parent, ())
+            if len(matches) > 1:
+                return "ambiguous local package ancestor"
+            if matches and not is_package(matches[0]):
+                return "local module ancestor is not a package"
+            parent = parent.rpartition(".")[0]
+        return None
+
     for file in files:
         name = module_name(file["path"])
-        package = name if file["path"].endswith(("/__init__.py", "/__init__.pyi")) else (name or "").rpartition(".")[0]
+        package = name if is_package(file) else (name or "").rpartition(".")[0]
         for item in file.get("imports", []):
             module = item["module"]
             if module.startswith("."):
                 try:
                     module = importlib.util.resolve_name(module, package)
                 except ImportError:
+                    item["resolution"] = "relative import has no indexed package context"
                     continue
             candidates = [module]
             if "name" in item:
@@ -258,11 +273,14 @@ def resolve_imports(files: list[dict]) -> None:
                         item["name"] in bindings or {"*", "__getattr__"}.intersection(bindings)):
                     item["resolution"] = "ambiguous package member and local module"
                     continue
-                candidates.insert(0, child)
+                if not parents or len(parents) != 1 or is_package(parents[0]):
+                    candidates.insert(0, child)
             for candidate in candidates:
                 matches = modules.get(candidate, [])
                 if matches:
-                    if len(matches) == 1:
+                    if reason := bad_ancestor(candidate):
+                        item["resolution"] = reason
+                    elif len(matches) == 1:
                         item["relationship"] = {"target": matches[0]["path"], "provenance": "derived"}
                     else:
                         item["resolution"] = "ambiguous local module"

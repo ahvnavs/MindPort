@@ -252,9 +252,20 @@ def records(db: sqlite3.Connection, key: str, kind: str | None = None) -> list[d
         (key, kind, kind),
     )
     items = [public_record(json.loads(data), origin) for data, origin in rows]
+    return order_records(items)
+
+
+def order_records(items):
     imported = sorted((item for item in items if "imported_from" in item),
                       key=lambda item: (datetime.fromisoformat(item["created_at"]), item["sequence"], item["id"]))
     return imported + [item for item in items if "imported_from" not in item]
+
+
+def project_records(db: sqlite3.Connection) -> dict[str, list[dict]]:
+    by_task: dict[str, list[dict]] = {}
+    for key, data, origin in db.execute("SELECT task_id,data,origin FROM continuity ORDER BY rowid"):
+        by_task.setdefault(key, []).append(public_record(json.loads(data), origin))
+    return {key: order_records(items) for key, items in by_task.items()}
 
 
 def record(db: sqlite3.Connection, key: str, kind: str, fields: dict) -> dict:

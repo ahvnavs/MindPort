@@ -19,7 +19,7 @@ attributed verification claim. Enter the repository subdirectory and set
 4. Run `mindport impact service/auth.py`. Routes import authentication directly. The server and route test import it transitively. `tests/test_auth.py` matches a filename heuristic.
 5. Inspect the Authenticator decision and active task with `mindport task show` and `mindport history`.
 6. Preview `mindport resume --budget 16384`, then export to a fresh path with `mindport handoff --format json --output NEW_FILE`.
-7. Open `mindport ui`. Use `/` and search for `refresh_token`, then Enter to inspect import directions. Press `5` for Tasks, `6` for Timeline and `7` for Context. Press `e` there to write a new handoff.
+7. Open `mindport ui`. Use `/` and search for `refresh_token`, then Enter to inspect import directions. Press `5` for Tasks, `6` for Timeline and `7` for Context. Press `e` there to choose a destination, Enter to review it, and `y` to write a new handoff.
 
 After edits, run `mindport scan` and press `r` in the explorer. JSON output is
 available for scripted use, including `mindport ui --json` for a dashboard.

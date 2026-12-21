@@ -70,9 +70,13 @@ machine-readable data. The interface does not interpret repository strings as
 markup. Raw exported JSON remains untrusted data for downstream consumers.
 
 Navigation and session task selection do not change project files. The Context
-export prompt names the operation before Enter creates a new JSON handoff.
-It uses the CLI's exclusive-create writer and regenerates from the current
-freshness check. Relative interactive export paths are resolved from the project
-root. Export destinations can be outside the project and are chosen by the user.
+export prompt reviews the destination before `y` confirms publication. It uses
+the CLI's writer and regenerates from the current freshness check. Relative
+interactive export paths are resolved from the project root. The writer stages
+and syncs the artifact before linking it at an exclusive destination. It rejects
+linked directory components and leaves existing destination entries untouched.
+POSIX publication uses directory descriptors. Windows rechecks the destination
+parent before linking, so use a trusted destination directory on Windows.
+Export destinations can be outside the project and are chosen by the user.
 The terminal restores its mode, cursor and alternate screen after normal exit
 and handled interruption. A forced process kill can prevent terminal cleanup.

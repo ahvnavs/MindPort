@@ -19,5 +19,5 @@ the work using a materially smaller export than the eligible repository corpus.
 | Unified search | Code names and local or imported engineering memory | Lexical match explanation and provenance per hit |
 | Dependency exploration | Incoming and outgoing imports, cycles, unresolved candidates | Bounded file paths and attributed import edges |
 | Change impact | Indexed dependents, task and decision references, blocker claims, possible tests | Import paths, recorded references and labeled filename heuristics |
-| Terminal | Home, Repository, Relationships, Search, Tasks, Timeline, Context, Help | Shared engine data and private session navigation |
+| Terminal | Home, Repository, Relationships, Search, Tasks, Timeline, Context, Help | Shared engine data, private session navigation, and an explicit export review |
 | Continuity | Checkpoint and inspect task history, generate resume, export handoff | Stored claims, attributed historical evidence and fresh local observations |
