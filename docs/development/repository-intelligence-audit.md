@@ -144,7 +144,12 @@ return inside application data. A subsequent Windows attempt revealed that
 CPython's directional console streams cannot open the screen buffer for
 reading and writing together. The harness now obtains the console handles
 directly from Win32 and passes the installed CLI separate input and output
-descriptors.
+descriptors. The corrected Windows console check passed on both Python
+versions, including export and inspection of pending input after exit.
+The POSIX capture harness detects complete rendered frames, including the
+last styled row, before applying the escape allowlist.
+[Windows 3.11 console evidence](https://github.com/ahvnavs/MindPort/actions/runs/50886558155/job/157071635644) ·
+[Windows 3.14 console evidence](https://github.com/ahvnavs/MindPort/actions/runs/50886558155/job/157071635467)
 [Initial audit run](https://github.com/ahvnavs/MindPort/actions/runs/50884860287)
 [Native CI results by commit](https://github.com/ahvnavs/MindPort/actions/workflows/ci.yml) ·
 [Repository history](https://github.com/ahvnavs/MindPort/commits/main/)

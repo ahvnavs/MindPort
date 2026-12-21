@@ -26,8 +26,24 @@ SGR = re.compile(r"\x1b\[(?:0|38;2;\d+;\d+;\d+;48;2;\d+;\d+;\d+)m")
 
 
 def assert_inert(frame):
-    display = SGR.sub("", frame).replace("\r\n", "\n").replace("\r\n", "\n")
-    assert not any(char in display for char in ("\x1b", "\x07", "\b", "\r", "\u202e")), repr(display[-300:])
+    display = re.sub(r"\r+\n", "\n", SGR.sub("", frame))
+    invalid = [repr(display[max(0, index - 16):index + 18]) for index, char in enumerate(display)
+               if char in ("\x1b", "\x07", "\b", "\r", "\u202e")]
+    assert not invalid, invalid
+
+
+def verify_frame_boundaries():
+    terminal = Terminal.__new__(Terminal)
+    terminal.width, terminal.height = 17, 2
+    redraw = b"\x1b[H\x1b[2J"
+    complete = "\x1b[38;2;1;2;3;48;2;4;5;6mAudit frame     \x1b[0m\r\n" + (
+        "\x1b[38;2;1;2;3;48;2;4;5;6mComplete footer \x1b[0m"
+    )
+    for next_write in (b"\x1b", b"\x1b[H", redraw + b"partial"):
+        terminal.data = redraw + complete.encode() + next_write
+        assert terminal.completed_frame(b"Audit frame") == complete
+    terminal.data = redraw + complete.encode()[:-2]
+    assert terminal.completed_frame(b"Audit frame") is None
 
 
 def run_terminal(fixture, destination):
@@ -79,7 +95,7 @@ def run_terminal(fixture, destination):
         observe(b"e../outside.json\r", b"Create a new JSON handoff")
         observe(b"y", b"File exists")
         assert exported.read_bytes() == payload
-        observe(b"e../missing/invalid.json\r", b"Create a new JSON handoff")
+        observe(b"e../missing/invalid.json\r", (b"Create a new JSON handoff", b"invalid.json"))
         observe(b"y", b"No such file")
         observe(b"6", b"Chronological recorded history", "timeline")
         observe(b"8", b"Tab / Shift+Tab", "help")
@@ -183,9 +199,17 @@ def benchmark(fixture):
             finally:
                 tracemalloc.stop()
 
+    startup_samples = []
+    for _ in range(5):
+        with Terminal(f.root, f.env) as terminal:
+            terminal.frame(b"MindPort / Home")
+            startup_samples.append(round((terminal.first_frame - terminal.start) * 1000, 2))
+            terminal.close()
     return {"indexed_files": len(model.files), "nodes": len(model.nodes),
             "resolved_import_occurrences": sum(map(len, model.outgoing.values())),
-            "prechecked_graph_peak_python_allocated_bytes": peak_bytes, "measurements": results}
+            "prechecked_graph_peak_python_allocated_bytes": peak_bytes, "measurements": results,
+            "large_fixture_pty_startup": {"indexed_files": len(model.files),
+                                          "pty_home_first_frame_ms": startup_samples}}
 
 
 def main():
@@ -194,6 +218,7 @@ def main():
     parser.add_argument("--screenshots", type=Path)
     parser.add_argument("--benchmark", action="store_true")
     args = parser.parse_args()
+    verify_frame_boundaries()
     cli = shutil.which("mindport")
     if not cli:
         parser.error("Install MindPort and put its CLI on PATH.")

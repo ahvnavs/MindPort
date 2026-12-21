@@ -24,6 +24,7 @@ import sys
 import tempfile
 import termios
 import time
+import unicodedata
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from examples.exploration_demo import prepare
@@ -47,12 +48,40 @@ class Terminal:
         self.first_frame = None
 
     def resize(self, width, height):
-        self.height = height
+        self.width, self.height = width, height
         fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
 
     def send(self, data):
         self.data = b""
         os.write(self.master, data)
+
+    def completed_frame(self, expected):
+        expected = (expected,) if isinstance(expected, bytes) else expected
+        for frame in reversed(self.data.split(b"\x1b[H\x1b[2J")[1:]):
+            rows = frame.split(b"\n", self.height - 1)
+            if len(rows) != self.height:
+                continue
+            footer = rows[-1]
+            if frame.startswith(b"\x1b["):
+                styled, reset, _ = footer.partition(b"\x1b[0m")
+                if not reset:
+                    continue
+                rows[-1] = styled + reset
+            else:
+                text = footer.decode("utf-8", errors="replace")
+                cells = 0
+                for offset, char in enumerate(text, 1):
+                    if not unicodedata.combining(char):
+                        cells += 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+                    if cells >= max(1, self.width - 1):
+                        rows[-1] = text[:offset].encode("utf-8")
+                        break
+                else:
+                    continue
+            complete = b"\n".join(rows)
+            if all(item in complete for item in expected):
+                return complete.decode("utf-8")
+        return None
 
     def frame(self, expected, timeout=10):
         end = time.monotonic() + timeout
@@ -65,13 +94,10 @@ class Terminal:
                 if error.errno != errno.EIO:
                     raise
                 break
-            frame = self.data.split(b"\x1b[H\x1b[2J")[-1]
-            if expected in frame and frame.count(b"\n") >= self.height - 1:
+            if frame := self.completed_frame(expected):
                 if self.first_frame is None:
                     self.first_frame = time.perf_counter()
-                while select.select([self.master], [], [], 0.04)[0]:
-                    self.data += os.read(self.master, 65536)
-                return self.data.split(b"\x1b[H\x1b[2J")[-1].decode()
+                return frame
         raise AssertionError(f"Expected {expected!r}, received {self.data[-1000:]!r}")
 
     def __enter__(self):
