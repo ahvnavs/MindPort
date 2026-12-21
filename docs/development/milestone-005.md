@@ -76,7 +76,7 @@ writer. See the [threat model](../threat-model.md).
 The local suite contains 45 tests, including the 35 accepted regressions and
 10 explorer tests. The package was built as a wheel and source distribution.
 The native workflow verifies source and wheel installs, the entire regression
-suite, and both demos on Linux, macOS and Windows with Python 3.11 and 3.14.
+suite, and both demos on Linux, macOS 26 Intel and Windows with Python 3.11 and 3.14.
 Linux and macOS also run the pseudoterminal exercise. The native workflow
 records the tested commit and per-job results. The first run passed both
 Linux and both Windows jobs. The macOS 3.14 job passed its tests and demos,
@@ -86,8 +86,10 @@ The terminal restores its saved flags immediately on exit. The verification
 accounts for platform normalization of default speeds and canonical-mode
 control character slots.
 The macOS 3.11 job reported no executed steps in the first run.
-No formal version was published.
+The macOS jobs were moved to GitHub's standard macOS 26 Intel runner
+after extended queues on the Arm runner label. No formal version was published.
 
+[GitHub-hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) ·
 [Initial CI run](https://github.com/ahvnavs/MindPort/actions/runs/50864989478) ·
 [Native CI results by commit](https://github.com/ahvnavs/MindPort/actions/workflows/ci.yml) ·
 [Repository commit history](https://github.com/ahvnavs/MindPort/commits/main/)
