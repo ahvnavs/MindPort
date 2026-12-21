@@ -82,6 +82,9 @@ records the tested commit and per-job results. The first run passed both
 Linux and both Windows jobs. The macOS 3.14 job passed its tests and demos,
 then timed out at pseudoterminal shutdown. The harness now drains terminal
 output while the process exits and cleans up a child if an assertion fails.
+The terminal restores its saved flags immediately on exit. The verification
+accounts for platform normalization of default speeds and canonical-mode
+control character slots.
 The macOS 3.11 job reported no executed steps in the first run.
 No formal version was published.
 

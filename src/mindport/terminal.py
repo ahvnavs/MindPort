@@ -492,7 +492,7 @@ def terminal_input():
         tty.setcbreak(fd)
         yield key
     finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, previous)
+        termios.tcsetattr(fd, termios.TCSANOW, previous)
 
 
 def run(root, args):

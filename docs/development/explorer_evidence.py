@@ -33,6 +33,8 @@ class Terminal:
     def __init__(self, repo, env, width=112, height=27, mono=False):
         self.master, self.slave = pty.openpty()
         self.resize(width, height)
+        # Round-trip the PTY defaults so the driver can normalize implicit speeds.
+        termios.tcsetattr(self.slave, termios.TCSANOW, termios.tcgetattr(self.slave))
         self.initial = termios.tcgetattr(self.slave)
         clean_env = {key: value for key, value in env.items() if key not in ("CI", "NO_COLOR")}
         if mono:
@@ -97,7 +99,16 @@ class Terminal:
                 break
         result = self.process.wait(timeout=1)
         assert result == (130 if interrupt else 0), (result, self.data[-1000:])
-        assert termios.tcgetattr(self.slave) == self.initial
+        restored = termios.tcgetattr(self.slave)
+        # A zero input speed denotes the output speed. VMIN and VTIME only
+        # affect noncanonical reads and can be normalized by the PTY driver.
+        assert restored[:4] == self.initial[:4], (restored, self.initial)
+        assert restored[5] == self.initial[5], (restored, self.initial)
+        assert (restored[4] or restored[5]) == (self.initial[4] or self.initial[5]), (restored, self.initial)
+        indices = set(range(len(self.initial[6])))
+        if self.initial[3] & termios.ICANON:
+            indices -= {termios.VMIN, termios.VTIME} - {termios.VEOF, termios.VEOL}
+        assert all(restored[6][slot] == self.initial[6][slot] for slot in indices), (restored, self.initial)
         assert b"\x1b[?25h\x1b[?1049l" in self.data
 
 
