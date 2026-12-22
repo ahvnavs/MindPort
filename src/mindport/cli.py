@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import shutil
 import sqlite3
 import sys
 
@@ -30,6 +31,8 @@ def parser() -> argparse.ArgumentParser:
         ("notes", "List engineering memory"),
         ("context", "Retrieve task-relevant evidence and memory"),
         ("handoff", "Preview or write a portable task handoff"),
+        ("mcp", "Serve read-only project intelligence over local MCP stdio"),
+        ("connect", "Show reviewed setup for a coding assistant"),
     ):
         command = commands.add_parser(name, help=help_text, description=help_text)
         command.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
@@ -47,6 +50,11 @@ def parser() -> argparse.ArgumentParser:
             command.add_argument("--format", choices=("markdown", "json"), default="markdown")
             command.add_argument("--output", "--out", type=Path, help="Write a new file instead of printing the preview")
             command.add_argument("--task", dest="task_id", help="Export task continuity by full task ID")
+        if name == "mcp":
+            command.add_argument("--project", type=Path, required=True,
+                                 help="Explicit Git project authorized for this server process")
+        if name == "connect":
+            command.add_argument("client", nargs="?", choices=("codex", "claude", "gemini", "antigravity"))
     task_cli.configure(commands)
     explore_cli.configure(commands)
     return cli
@@ -70,6 +78,35 @@ def run(args: argparse.Namespace) -> None:
         return
     if args.command == "inspect-pack":
         emit(packs.preview(packs.read(args.pack)), args.json)
+        return
+    if args.command == "connect":
+        root = root_at(args.repo)
+        client = args.client
+        executable = shutil.which("mindport") or "mindport"
+        command = {"command": executable, "args": ["mcp", "--project", str(root)]}
+        if client == "codex":
+            print(f"# Add this entry to {Path.home() / '.codex' / 'config.toml'}; merge with existing settings.\n")
+            print("[mcp_servers.mindport]")
+            print("command = " + json.dumps(command["command"], ensure_ascii=False))
+            print("args = " + json.dumps(command["args"], ensure_ascii=False))
+        elif client in ("claude", "gemini", "antigravity"):
+            target = {"claude": ".mcp.json", "gemini": ".gemini/settings.json",
+                      "antigravity": ".agents/mcp_config.json"}[client]
+            config = {"mcpServers": {"mindport": command}}
+            print(f"# Merge this JSON into {root / target}; preserve existing entries.\n")
+            print(json.dumps(config, ensure_ascii=False, indent=2))
+        else:
+            print("MindPort stores project memory locally and exposes it through an optional read-only MCP stdio server.")
+            print("Install: python -m pip install 'mindport[mcp]'")
+            print("Run from this project: " + " ".join(json.dumps(item) for item in
+                                                   [command["command"], *command["args"]]))
+            print("Documented configuration formats: Codex, Claude Code, Gemini CLI, Google Antigravity.")
+            print("Configuration examples are not claims of native client execution verification.")
+            print("Generic fallback: mindport handoff --format json --budget 8192")
+        return
+    if args.command == "mcp":
+        from .mcp_server import serve
+        serve(root_at(args.project))
         return
     root = root_at(args.repo)
     if args.command in explore_cli.COMMANDS:

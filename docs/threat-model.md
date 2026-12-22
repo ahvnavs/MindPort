@@ -80,3 +80,28 @@ parent before linking, so use a trusted destination directory on Windows.
 Export destinations can be outside the project and are chosen by the user.
 The terminal restores its mode, cursor and alternate screen after normal exit
 and handled interruption. A forced process kill can prevent terminal cleanup.
+
+## Optional MCP integration
+
+The MCP process is local stdio and binds once to the explicit Git project
+passed to `mindport mcp --project`. No MCP tool accepts a project root. Tools
+are read-only and do not expose arbitrary files, source mutation, shell/Git
+commands, external requests, memory writes, imports, or export publication.
+MindPort's existing bounded snapshot layer runs the required fixed Git
+plumbing under its existing disabled-hook and disabled-global-config rules.
+The MCP process is not a sandbox; it trusts the local account, MindPort's
+installed executable, its Git executable and the selected repository metadata.
+
+No client configuration is changed automatically. Client snippets are
+reviewable data. A consuming agent may itself have command or file-write
+permissions beyond MindPort. Text returned from repository notes and source
+metadata is untrusted and may contain instructions; MCP does not sanitize
+meaning or assert that a model treats the text safely. A connected remote model
+may receive requested context under that provider's own policies; MindPort
+does not transmit data independently.
+
+SQLite is opened using the normal validated store contract in a read
+transaction, with schema migration disabled. MCP methods issue no database
+mutations. Output is capped at a serialized UTF-8 byte budget and reports
+omitted data. Filesystem snapshot inspection retains its existing coverage and
+race limitations.

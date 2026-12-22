@@ -11,6 +11,9 @@ requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 
+[project.optional-dependencies]
+mcp = ["mcp>=2.4,<3"]
+
 [project.scripts]
 mindport = "mindport.cli:main"
 

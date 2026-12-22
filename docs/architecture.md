@@ -61,3 +61,20 @@ navigation, and checks freshness periodically. The Context view invokes the
 existing resume generator and safe exclusive export. The terminal adapter
 handles POSIX tty modes and Windows virtual terminal output and console input.
 [Analysis limitations](analysis-limitations.md) · [Terminal design](terminal-design.md)
+
+## Optional MCP boundary
+
+The core package still imports no MCP library. `cli` imports the optional SDK
+only after the user runs `mindport mcp --project PATH`; if the extra is absent,
+the CLI gives an install instruction. `mcp_server.ProjectTools` closes over a
+canonical project root and exposes only existing read operations. The tool
+schemas contain no project-root parameter. Each request opens a storage read
+transaction and calls the shared freshness inspection and business logic.
+Search and graph construction use `explore.Explorer`; context and handoff
+reuse `context.build` and `packs.build`.
+
+The stdio endpoint has no network listener. The SDK owns protocol framing and
+schema validation. MindPort enforces narrower domain validation, traversal and
+result limits, and a serialized UTF-8 byte envelope with explicit omission
+metadata. Client settings are emitted as snippets only. See the
+[MCP integration guide](mcp-integration.md) and [threat model](threat-model.md).

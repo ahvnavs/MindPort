@@ -18,3 +18,8 @@
   and potential change-impact analysis over the existing freshness contract.
 - Added an offline terminal explorer with keyboard navigation, three themes,
   plain dashboard snapshots, task context inspection and explicit export.
+- Added an optional local read-only MCP stdio server, 11 bounded project
+  intelligence tools, and reviewed configuration snippets for Codex, Claude
+  Code, Gemini CLI, and Google Antigravity.
+- Added MCP integration security guidance, optional SDK tests, tool schemas,
+  and two-session project memory continuity coverage.

@@ -17,5 +17,10 @@ terminal interface. The review checkpoint focuses on resolver accuracy and
 coverage, terminal behavior across hosts, and the measured cost of refreshing
 larger repositories. The independent audit verifies graph topology, retrieval,
 terminal behavior, and export publication against a separate fixture.
-Further language semantics, websites, published release artifacts, and agent
-integrations remain outside this milestone. [Independent audit](development/repository-intelligence-audit.md)
+The agent-integration review checkpoint adds local MCP access and cross-client
+handoff guidance while keeping MindPort independent of model providers. The
+current scope is read-only tools and local stdio; native model behavior is not
+claimed from configuration compatibility alone. Further language semantics,
+websites and published release artifacts remain separate work. [Independent
+audit](development/repository-intelligence-audit.md) · [Agent integration
+guide](mcp-integration.md)

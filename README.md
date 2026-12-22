@@ -64,3 +64,15 @@ inspected and explicitly imported into another checkout. MindPort stores
 project knowledge without reading private conversation history or restoring a
 coding assistant's internal state. [Continuation tutorial](docs/continuation-tutorial.md) ·
 [CLI reference](docs/cli.md)
+
+## Connect coding assistants
+
+Install the optional MCP capability with `python -m pip install 'mindport[mcp]'`,
+then print a setup snippet with `mindport connect codex` (also supports Claude
+Code, Gemini CLI, and Google Antigravity). Review and merge the snippet yourself;
+MindPort does not edit agent settings. The local stdio server is read-only and
+bound to one Git project. Each client sees the same persistent tasks, decisions,
+checkpoints, source map, and bounded context without relying on an earlier chat.
+The core CLI remains standard-library-only. See the
+[MCP integration guide](docs/mcp-integration.md) for schemas, privacy details,
+verified vendor formats, and the multi-session tutorial.

@@ -88,3 +88,18 @@ The UI emits an undecorated dashboard when redirected or when `CI` is set.
 Use `ui --json` to consume the dashboard programmatically. The task, history,
 show, resume and handoff commands expose the corresponding data without a TTY.
 [Keyboard reference](keyboard-shortcuts.md) · [Analysis limitations](analysis-limitations.md)
+
+## Agent integration
+
+| Command | Use |
+| --- | --- |
+| `mindport mcp --project PATH` | Start the optional local read-only MCP stdio server bound to this Git project |
+| `mindport connect [codex\|claude\|gemini\|antigravity]` | Print reviewable client setup or generic handoff instructions |
+
+Install the server extra with `python -m pip install 'mindport[mcp]'`. Its
+11 tools are documented in the [MCP integration guide](mcp-integration.md).
+They use the same map, search, dependency, impact, task, context, and handoff
+engines as the CLI. Tool results default to 24,000 serialized UTF-8 bytes and
+accept a 512–64,000-byte `budget_bytes` parameter. `connect` never writes client
+settings; merge its output manually. For clients without MCP, use the existing
+`mindport handoff --format json` path.
