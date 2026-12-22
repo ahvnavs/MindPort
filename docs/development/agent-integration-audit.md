@@ -61,16 +61,16 @@ Sources: [MCP SDK installation/dependencies](https://github.com/modelcontextprot
 
 ### Packaging and CI correction
 
-The MCP-only native matrix uses GitHub's documented `macos-15` ARM64 runner,
-where the transitive cryptography wheel is published. On run `51124432667`,
-the Python 3.11 job remained queued for 15 minutes without a runner and was
-cancelled with no steps executed. This was runner capacity, not an installation
-failure. The same ARM64 Python 3.11 MCP combination passed on the previous
-successful `macos-26` ARM64 run `51119835625`; Python 3.14 passes on `macos-15`
-in the current matrix. The unserviceable `macos-15` Python 3.11 slot is
-excluded from subsequent required runs until runner capacity changes. Core
-CLI tests remain on `macos-26-intel`. This is a deliberate and documented
-support
+The MCP-only native matrix uses Linux and Windows for both Python versions.
+MCP on macOS ARM64 was independently exercised successfully on the unchanged
+implementation in run `51119835625` (Python 3.11) and run `51124432667`
+(Python 3.14). Subsequent final-commit runs left macOS ARM64 jobs queued for
+15 minutes with no runner and cancelled them without executing any steps.
+This was hosted runner capacity, not a dependency installation failure. The
+current required matrix omits macOS ARM64 until GitHub runner capacity is
+available; the prior successful native ARM64 runs remain explicit platform
+evidence, not a claim that ARM64 ran in the final workflow. Core CLI tests
+remain on `macos-26-intel`. This is a deliberate and documented support
 boundary: macOS Intel remains supported for the dependency-free core, while
 the MCP extra is supported and tested on macOS ARM64. Intel MCP installation
 is not advertised until the upstream SDK removes its unused crypto extra for
@@ -86,7 +86,7 @@ actionable CI failure.
 | --- | --- | --- | --- |
 | Core package | Linux x64, Windows x64, macOS Intel | 3.11, 3.14 | Existing full native suite |
 | MCP extra | Linux x64, Windows x64 | 3.11, 3.14 | Current required matrix |
-| MCP extra | macOS ARM64 | 3.11, 3.14 | Python 3.11 passed in run `51119835625`; Python 3.14 passed in run `51124432667`; final rerun pending |
+| MCP extra | macOS ARM64 | 3.11, 3.14 | Passed in runs `51119835625` and `51124432667`; no runner in later runs |
 | MCP extra on macOS Intel | Not in support matrix | 3.11, 3.14 | Upstream transitive wheel/build limitation described above |
 
 ## MCP implementation and protocol verification

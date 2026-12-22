@@ -109,10 +109,12 @@ recovery changes move MCP-only macOS coverage to ARM64, add bounded verbose pip
 diagnostics, and preserve full core macOS Intel tests. In workflow run
 `51119835625`, the macOS 26 ARM64 Python 3.14 job remained queued for 15
 minutes with no runner and no steps, then was cancelled. MCP-only macOS jobs
-now use macOS 15 ARM64. In run `51124432667`, the macOS 15 Python 3.11 job
-was similarly cancelled while queued with no runner or steps; the Python 3.11
-ARM64 MCP combination had passed on the previous run, and the Python 3.14
-combination passed on macOS 15. The unserviceable repeated queue slot was
-removed from the required matrix. Record the final workflow run after all 11
+now retain the successful macOS ARM64 MCP evidence from runs `51119835625`
+(Python 3.11) and `51124432667` (Python 3.14). On `51124432667`, its Python
+3.11 job was cancelled while queued without a runner. In the next run,
+`51128050259`, the macOS 15 Python 3.14 job was likewise cancelled after 15
+minutes queued with no steps. The current required matrix omits macOS ARM64
+until GitHub hosted runner capacity is available; the core matrix still tests
+Intel macOS. Record the final Linux/Windows MCP and full core run after its ten
 required jobs finish.
 No formal release is part of this milestone.

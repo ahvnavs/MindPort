@@ -161,12 +161,13 @@ were unavailable. This establishes a hosted-runner stall during installation,
 not the exact command output. Independent package metadata explains the
 underlying installation path: no current Intel macOS `cryptography` wheel is
 available, while current ARM64 macOS wheels are available. The optional MCP
-CI matrix now uses GitHub's supported `macos-15` ARM64 runner. The macOS 15
-Python 3.11 job in run `51124432667` was cancelled after 15 minutes queued
-without a runner; the same ARM64/Python 3.11 MCP combination passed in run
-`51119835625`, and Python 3.14 passed on macOS 15 in `51124432667`. The
-unserviceable duplicate matrix slot is excluded until runner capacity changes.
-The full core matrix continues to exercise macOS 26 Intel.
+The MCP extra has passed on macOS ARM64 with Python 3.11 and 3.14 in runs
+`51119835625` and `51124432667`. Later final-commit attempts for both ARM64
+matrix slots were cancelled after 15 minutes queued without a runner. The
+current required MCP matrix therefore covers Linux and Windows on both Python
+versions; the successful ARM64 runs are retained as platform evidence, and the
+current full core matrix continues to exercise macOS 26 Intel. This runner
+capacity limitation is recorded rather than treated as an installation pass.
 
 ## Troubleshooting
 
