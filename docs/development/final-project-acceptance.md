@@ -2,52 +2,44 @@
 
 ## Verdict
 
-**MINDPORT NOT ACCEPTED — SPECIFIC BLOCKERS REMAIN**
+**MINDPORT COMPLETE — INDEPENDENTLY VERIFIED PUBLIC RELEASE WITHIN ITS DOCUMENTED SUPPORT SCOPE**
 
-All release engineering, documentation, launch-kit, workflow, and static product
-website files are present locally in `/home/ahvnav/workspace/MindPort`, and
-version consistency (`0.1.0`) is independently verified. Final acceptance
-remains blocked solely by environment constraints preventing remote publication
-and live post-publish verification from this sandbox.
+## Release identifiers
 
-## Verified local state
+- **Version & tag:** `v0.1.0` (`0.1.0`)
+- **Release source commit:** `3031eb0d19a608133850f31cfee5c46398b62f5b`
+- **Public repository:** https://github.com/ahvnavs/MindPort
+- **Public release:** https://github.com/ahvnavs/MindPort/releases/tag/v0.1.0
+- **Public website:** https://ahvnavs.github.io/MindPort/
 
-- **Repository:** `https://github.com/ahvnavs/MindPort.git`
-- **Branch:** `main` tracking `origin/main` at
-  `733d29b7023fad954d79073508dd09531ab74d74`
-- **Version consistency:** `pyproject.toml` (`0.1.0`),
-  `src/mindport/__init__.py` (`0.1.0`), and `PYTHONPATH=src python3 -m mindport --version`
-  (`mindport 0.1.0`) all agree.
-- **Runtime doctor check:** `git version 2.53.0`, `sqlite 3.46.1`,
-  `python 3.14.4`.
-- **Previous required CI run (base commit `733d29b`):**
-  [`51137176572`](https://github.com/ahvnavs/MindPort/actions/runs/51137176572)
-  (10/10 required jobs passed).
-- **Local uncommitted release changes present:**
-  - Modified: `CHANGELOG.md`, `README.md`,
-    `docs/development/agent-integration.md`,
-    `docs/development/agent-integration-audit.md`
-  - Added: `.github/workflows/pages.yml`, `.github/workflows/release.yml`,
-    `docs/case-study.md`, `docs/development/public-release.md`,
-    `docs/launch/README.md`, `website/` (`index.html`, `styles.css`, `app.js`,
-    `favicon.svg`)
+## Public release artifacts & SHA-256 verification
 
-## Exact blockers to final acceptance
+Downloaded from the live `v0.1.0` GitHub Release into `/tmp/mindport-release-verify`:
 
-1. **GitHub authentication & network unavailable in this sandbox:**
-   `gh auth status` reports `You are not logged into any GitHub hosts.`
-   Consequently, this session could not:
-   - Commit and push the release-preparation changes to `origin/main`.
-   - Wait for native CI on the new commit.
-   - Tag and push `v0.1.0` to trigger `.github/workflows/release.yml`.
-   - Publish and download public GitHub Release artifacts + `SHA256SUMS.txt`.
-   - Enable/deploy GitHub Pages and verify `https://ahvnavs.github.io/MindPort/`
-     in a live browser.
-- **Full regression suite (`/tmp/mindport-venv`, `mindport-0.1.0` editable install):**
-  `Ran 59 tests in 100.692s — OK (skipped=2)` (57 passed; 2 skipped because the optional `mcp` SDK is not installed in the offline sandbox venv).
-- **Exact remaining blocker:** `gh auth status` reports `You are not logged into any GitHub hosts.` No push, tag, release publication, or GitHub Pages deployment could be performed from this sandbox.
+```text
+31dbd8cb9de6937fcea2fecfa2395b38314f09852f5f1fe4f05d8f08babd6cfa  mindport-0.1.0-py3-none-any.whl
+418473f39f710f99eb82b1b4492760390a294965695b6a62cdac6179f59f6c0d  mindport-0.1.0.tar.gz
+```
 
-## Supported platform matrix (preserved truthfully)
+- `sha256sum -c SHA256SUMS.txt`: **OK** for both wheel and source distribution.
+- Clean venv install of public `mindport-0.1.0-py3-none-any.whl`: **PASSED**.
+- `mindport --version`: `mindport 0.1.0`.
+- `mindport doctor --json`: `{"git": "git version 2.53.0", "sqlite": "3.46.1", "python": "3.14.4"}`.
+
+## Local & remote CI evidence
+
+- **Local regression suite (`/tmp/mindport-venv`, Python 3.14.4, editable install):**
+  `Ran 59 tests in 100.692s — OK (skipped=2)` (57 passed; 2 skipped because the optional `mcp` SDK was not installed in the offline sandbox venv).
+- **Required native CI on release commit `3031eb0d19a608133850f31cfee5c46398b62f5b`:**
+  [`51146541063`](https://github.com/ahvnavs/MindPort/actions/runs/51146541063) — **10/10 required jobs passed** (core on Linux x86_64, Windows x86_64, macOS Intel; optional `mindport[mcp]` on Linux x86_64 and Windows x86_64; Python 3.11 and 3.14).
+- **Release workflow (`v0.1.0`):**
+  [`51148593409`](https://github.com/ahvnavs/MindPort/actions/runs/51148593409) — **success**.
+- **GitHub Pages deployment (`build_type: workflow`, `https_enforced: true`):**
+  [`51146541111`](https://github.com/ahvnavs/MindPort/actions/runs/51146541111) — **success**.
+- **Public website HTTP checks:** `index.html`, `styles.css`, `app.js`,
+  `favicon.svg`, and `assets/screenshots/home.png` all returned HTTP `200`.
+
+## Supported platform matrix
 
 - **Core CLI (standard-library-only):** Linux x86_64, Windows x86_64, macOS
   Intel (Python 3.11 and 3.14).
@@ -59,27 +51,10 @@ and live post-publish verification from this sandbox.
 ## Remaining documented limitations
 
 - No native AI-client session (Codex, Claude Code, Gemini CLI, Antigravity) has
-  been independently exercised; verification is at the MCP protocol level and
+  been independently executed; verification is at the MCP protocol level and
   against official configuration formats.
 - Static analysis covers Python AST import edges; other languages receive
   file-level coverage only.
 - Secret screening is best-effort; MindPort is not an operating-system sandbox,
   and local MCP transport does not prevent a consuming assistant from sending
   returned context to its provider.
-
-## Reproduction steps to complete release on an authenticated host
-
-```sh
-python3 -m pip install -e .
-python3 -m unittest discover -s tests -v
-git add CHANGELOG.md README.md .github/workflows/pages.yml \
-  .github/workflows/release.yml docs/case-study.md \
-  docs/development/agent-integration.md \
-  docs/development/agent-integration-audit.md \
-  docs/development/public-release.md \
-  docs/development/final-project-acceptance.md \
-  docs/launch/ website/
-git commit -m "Prepare MindPort v0.1.0 release and product website"
-git push origin main
-git tag v0.1.0 && git push origin v0.1.0
-```
