@@ -33,6 +33,13 @@ and native-client verification are in [the MCP guide](../mcp-integration.md).
 - The official SDK v2 in-memory client/server protocol test passed tool
   discovery, schemas, status and search calls, bounded output, and a new
   session reading task/checkpoint state persisted after the prior session.
+- The first native CI run exercised the real SDK stdio subprocess path on
+  Windows successfully. It exposed a separate Windows setup-output defect:
+  the configuration snippet included a Unicode repository path in unescaped
+  console text. `mindport connect` now emits ASCII escaped JSON/TOML strings
+  and safely projects explanatory paths for restrictive console encodings.
+  The MCP unit/protocol tests passed locally after this correction; the
+  corrected cross-platform CI run is the remaining verification step.
 - Direct tool tests cover all eleven tools and compare equivalent MCP and CLI
   search output. They verify stale source facts are withheld, root traversal is
   rejected, no tool schema accepts another project root, and a normal read
@@ -89,7 +96,11 @@ conclusion before the milestone is considered complete.
 
 ## Final native CI
 
-Pending push of this milestone commit. The workflow adds six OS/Python
+The initial run of commit `86126963c64d1fe97b35c360a32f0a37f6c2337d`
+confirmed the Windows stdio subprocess exchange, but failed Windows config
+generator checks on the Unicode console path described above. A correction is
+committed separately and its native CI must complete before acceptance. The
+workflow has six OS/Python
 combinations for the optional MCP extra (Linux, Windows, and macOS Intel on
 Python 3.11 and 3.14), running the subprocess protocol test and configuration
 generator check. No formal release is part of this milestone.

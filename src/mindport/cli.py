@@ -85,16 +85,16 @@ def run(args: argparse.Namespace) -> None:
         executable = shutil.which("mindport") or "mindport"
         command = {"command": executable, "args": ["mcp", "--project", str(root)]}
         if client == "codex":
-            print(f"# Add this entry to {Path.home() / '.codex' / 'config.toml'}; merge with existing settings.\n")
+            print(f"# Add this entry to {safe_text(Path.home() / '.codex' / 'config.toml')}; merge with existing settings.\n")
             print("[mcp_servers.mindport]")
-            print("command = " + json.dumps(command["command"], ensure_ascii=False))
-            print("args = " + json.dumps(command["args"], ensure_ascii=False))
+            print("command = " + json.dumps(command["command"]))
+            print("args = " + json.dumps(command["args"]))
         elif client in ("claude", "gemini", "antigravity"):
             target = {"claude": ".mcp.json", "gemini": ".gemini/settings.json",
                       "antigravity": ".agents/mcp_config.json"}[client]
             config = {"mcpServers": {"mindport": command}}
-            print(f"# Merge this JSON into {root / target}; preserve existing entries.\n")
-            print(json.dumps(config, ensure_ascii=False, indent=2))
+            print(f"# Merge this JSON into {safe_text(root / target)}; preserve existing entries.\n")
+            print(json.dumps(config, indent=2))
         else:
             print("MindPort stores project memory locally and exposes it through an optional read-only MCP stdio server.")
             print("Install: python -m pip install 'mindport[mcp]'")
