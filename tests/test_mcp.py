@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -63,6 +64,9 @@ class McpTools(unittest.TestCase):
         self.assertEqual(self.tools.resume()["data"]["task"]["id"], task["id"])
         self.assertEqual(self.tools.handoff_preview()["data"]["type"], "handoff")
         self.assertEqual(self.tools.context("refreshToken")["data"]["task"], "refreshToken")
+        tight = self.tools.search("refreshToken", budget_bytes=512)
+        self.assertLessEqual(len(json.dumps(tight, ensure_ascii=False).encode()), 512)
+        self.assertGreater(tight["omitted"]["data"], 0)
         for method, args in ((self.tools.search, ("secret",)),
                              (self.tools.repository_map, ()),
                              (self.tools.project_status, ())):
@@ -90,8 +94,9 @@ class McpTools(unittest.TestCase):
             self.assertEqual(config["mcpServers"]["mindport"]["args"],
                              ["mcp", "--project", str(self.root)])
         codex = self.cli("connect", "codex").stdout.decode()
-        self.assertIn("[mcp_servers.mindport]", codex)
-        self.assertIn(json.dumps(["mcp", "--project", str(self.root)]), codex)
+        parsed_codex = tomllib.loads(codex)
+        self.assertEqual(parsed_codex["mcp_servers"]["mindport"]["args"],
+                         ["mcp", "--project", str(self.root)])
         self.assertTrue(codex.isascii())
 
     @unittest.skipUnless(__import__("importlib").util.find_spec("mcp"), "optional MCP SDK not installed")
@@ -107,13 +112,34 @@ class McpTools(unittest.TestCase):
                     "task_list", "task_details", "resume", "context", "handoff_preview"})
                 schemas = {item.name: item.input_schema for item in listed.tools}
                 self.assertTrue(all("project" not in schema.get("properties", {}) for schema in schemas.values()))
+                unknown = await session.call_tool("arbitrary_filesystem_read", {})
+                self.assertTrue(unknown.is_error)
+                unauthorized = await session.call_tool("project_status", {"project": str(self.base)})
+                self.assertFalse(unauthorized.is_error, unauthorized.content)
+                expected_id = self.tools.project_status()["project"]["id"]
+                self.assertEqual(unauthorized.structured_content["project"]["id"], expected_id)
                 status = await session.call_tool("project_status", {})
                 self.assertFalse(status.is_error, status.content)
                 self.assertEqual(status.structured_content["freshness"], "fresh")
                 found = await session.call_tool("search", {"query": "refreshToken", "type": "symbol"})
+                self.assertFalse(found.is_error, found.content)
                 self.assertEqual(found.structured_content["data"]["results"][0]["label"], "refreshToken")
+                for name, arguments in (
+                    ("repository_map", {}),
+                    ("dependencies", {"reference": "auth.py"}),
+                    ("dependents", {"reference": "auth.py"}),
+                    ("impact", {"references": ["auth.py"]}),
+                    ("task_list", {}),
+                    ("resume", {}),
+                    ("context", {"query": "refreshToken"}),
+                    ("handoff_preview", {}),
+                ):
+                    result = await session.call_tool(name, arguments)
+                    self.assertFalse(result.is_error, (name, result.content))
+                    self.assertIn("freshness", result.structured_content)
                 if task_id:
                     details = await session.call_tool("task_details", {"task_id": task_id})
+                    self.assertFalse(details.is_error, details.content)
                     self.assertEqual(details.structured_content["data"]["title"], "Persist across assistants")
                     self.assertEqual(details.structured_content["data"]["id"], task_id)
 
@@ -143,6 +169,12 @@ class McpTools(unittest.TestCase):
                 result = await client.call_tool("project_status", {})
                 self.assertFalse(result.is_error, result.content)
                 self.assertEqual(result.structured_content["freshness"], "fresh")
+                rejected = await client.call_tool("project_status", {"project": str(self.base)})
+                self.assertFalse(rejected.is_error, rejected.content)
+                self.assertEqual(rejected.structured_content["project"]["id"],
+                                 self.tools.project_status()["project"]["id"])
+                recovered = await client.call_tool("project_status", {})
+                self.assertFalse(recovered.is_error, recovered.content)
 
         asyncio.run(exchange())
 

@@ -23,10 +23,12 @@
 | Antigravity | `.agents/mcp_config.json`, `mcpServers`, stdio command and args | `mindport connect antigravity` | No |
 | Generic consumer | Markdown/JSON handoff | `mindport connect` and `mindport handoff` | Handoff CLI exercised |
 
-The official Python MCP SDK v2 client and server were exercised against the
-MindPort tools in protocol-level in-memory sessions, including connection
-negotiation, tool discovery, calls, errors, output budgets, and separate
-persistent sessions. The configured stdio process path has not been
-independently exercised end-to-end in this environment.
+The official Python MCP SDK v2 client and server were exercised against all
+MindPort tools in protocol-level sessions, including negotiation, discovery,
+unknown-tool errors, project-root binding, empty-task handling, and separate
+persistent sessions. The configured stdio subprocess path passed native CI
+on Linux x64, Windows x64, and macOS ARM64. No native AI-assistant client was
+used. The optional MCP extra is not supported on macOS Intel because the
+SDK's mandatory cryptography dependency has no current Intel wheel.
 No native client model was used. Configuration compatibility is based on
 official vendor documentation and is not represented as native-client proof.

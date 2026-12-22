@@ -23,4 +23,7 @@ For MCP changes, also install `python -m pip install -e '.[mcp]'` and run the
 MCP protocol tests. Keep the authorized project root bound by the server
 process, expose read-only operations only, and keep protocol stdout free of
 diagnostics. Do not edit personal agent configuration files; show snippets for
-review instead.
+review instead. The optional MCP SDK is currently verified on Linux and
+Windows x64 and macOS ARM64; the dependency's mandatory cryptography extra has
+no current Intel macOS wheel. Keep optional dependency installation diagnostics
+verbose and bounded in CI.

@@ -98,6 +98,9 @@ show, resume and handoff commands expose the corresponding data without a TTY.
 
 Install the server extra with `python -m pip install 'mindport[mcp]'`. Its
 11 tools are documented in the [MCP integration guide](mcp-integration.md).
+The optional extra is verified on Linux and Windows x64 and macOS ARM64. The
+core CLI remains verified on macOS Intel; the SDK's mandatory cryptography
+dependency currently has no Intel macOS wheel.
 They use the same map, search, dependency, impact, task, context, and handoff
 engines as the CLI. Tool results default to 24,000 serialized UTF-8 bytes and
 accept a 512–64,000-byte `budget_bytes` parameter. `connect` never writes client

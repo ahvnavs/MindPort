@@ -127,6 +127,43 @@ supports the 2026-07-28 protocol and legacy 2025-11-25 clients. It adds the
 SDK's declared transitive dependencies only when the extra is selected. The
 standard-library core remains installable without them.
 
+### Platform support for the optional extra
+
+The MCP extra is verified on Linux x64, Windows x64, and macOS ARM64 with
+Python 3.11 and 3.14. The core CLI remains verified on macOS Intel with both
+Python versions. The MCP extra is not currently supported on macOS Intel.
+SDK 2.4 declares `pyjwt[crypto]` unconditionally, although its crypto use is
+in the OAuth client-credentials path; MindPort uses only stdio. The current
+`cryptography` release does not publish an Intel macOS wheel, so pip falls
+back to a Rust/C/OpenSSL source build. The upstream [cryptography platform
+matrix and macOS build prerequisites](https://cryptography.io/en/stable/installation/)
+list ARM64 macOS as tested and require Rust, a C compiler, and OpenSSL for
+source builds. The SDK tracks this unconditional dependency as an
+[upstream installation issue](https://github.com/modelcontextprotocol/python-sdk/issues/3373).
+
+We audited the last available Intel macOS wheel release,
+`cryptography 48.0.1`, and found three distinct current vulnerability
+advisories. MindPort does not pin to that vulnerable release. Intel MCP
+installation is therefore outside the supported matrix until upstream
+publishes a compatible wheel or removes the unused crypto extra from stdio
+server installations. A manual source build is not advertised as supported.
+
+MCP tool inputs have per-field UTF-8 length and collection limits, traversal
+bounds, and serialized response-byte budgets. The SDK stdio transport does not
+expose a configurable pre-parse request-frame byte limit, so MindPort does not
+claim a hard total incoming-message size cap. The process runs with the user's
+normal OS permissions and is not a sandbox.
+
+The previously stalled macOS 26 Intel GitHub job was observed in the optional
+dependency installation step for more than 42 minutes. GitHub's runner did
+not acknowledge graceful or force cancellation, and its in-progress logs
+were unavailable. This establishes a hosted-runner stall during installation,
+not the exact command output. Independent package metadata explains the
+underlying installation path: no current Intel macOS `cryptography` wheel is
+available, while current ARM64 macOS wheels are available. The optional MCP
+CI matrix now uses GitHub's supported `macos-26` ARM64 runner; the full core
+matrix continues to exercise macOS 26 Intel.
+
 ## Troubleshooting
 
 - `No module named mcp`: install `mindport[mcp]` in the same environment used

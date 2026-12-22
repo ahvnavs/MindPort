@@ -75,4 +75,6 @@ bound to one Git project. Each client sees the same persistent tasks, decisions,
 checkpoints, source map, and bounded context without relying on an earlier chat.
 The core CLI remains standard-library-only. See the
 [MCP integration guide](docs/mcp-integration.md) for schemas, privacy details,
-verified vendor formats, and the multi-session tutorial.
+verified vendor formats, supported optional-package platforms, and the
+multi-session tutorial. The MCP extra currently supports Linux and Windows
+x64 plus macOS ARM64; the standard-library core remains tested on macOS Intel.

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import sqlite3
 from typing import Any
 
 from . import context, continuity, explore, packs, store
@@ -173,9 +172,13 @@ class ProjectTools:
         with self._open() as db:
             project = store.project(db)
             status, _ = store.inspect(db, self.root)
-            payload = packs.build(db, self.root, task_id, min(budget, packs.MAX_BYTES),
-                                  markdown=False, handoff=False)
-        data = json.loads(payload.decode("ascii"))
+            task_data = continuity.tasks(db)
+            if task_id is None and task_data["selected_task"] is None:
+                data = {"task": None, "message": "No task is selected. Start or select a task with the local CLI."}
+            else:
+                payload = packs.build(db, self.root, task_id, min(budget, packs.MAX_BYTES),
+                                      markdown=False, handoff=False)
+                data = json.loads(payload.decode("ascii"))
         return _envelope(project, status, data, budget)
 
     def context(self, query: str, budget_bytes: int = DEFAULT_BUDGET) -> dict:
@@ -195,9 +198,15 @@ class ProjectTools:
         with self._open() as db:
             project = store.project(db)
             status, _ = store.inspect(db, self.root)
-            payload = packs.build(db, self.root, task_id, max(512, min(budget - 512, packs.MAX_BYTES)),
-                                  markdown=False, handoff=True)
-        return _envelope(project, status, json.loads(payload.decode("ascii")), budget)
+            task_data = continuity.tasks(db)
+            if task_id is None and task_data["selected_task"] is None:
+                data = {"type": "handoff", "task": None,
+                        "message": "No task is selected. Start or select a task with the local CLI."}
+            else:
+                payload = packs.build(db, self.root, task_id, max(512, min(budget - 512, packs.MAX_BYTES)),
+                                      markdown=False, handoff=True)
+                data = json.loads(payload.decode("ascii"))
+        return _envelope(project, status, data, budget)
 
 
 def build_server(root: Path):

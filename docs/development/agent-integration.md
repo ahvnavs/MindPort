@@ -31,15 +31,16 @@ and native-client verification are in [the MCP guide](../mcp-integration.md).
   did not complete the SDK child-process stdio exchange. The test remains
   enabled in native CI.
 - The official SDK v2 in-memory client/server protocol test passed tool
-  discovery, schemas, status and search calls, bounded output, and a new
-  session reading task/checkpoint state persisted after the prior session.
+  discovery, schemas and every registered tool call, including first-run
+  empty-task handling, unknown-tool errors, root-field attempts, bounded
+  output, and a second session reading task/checkpoint state persisted after
+  the first session.
 - The first native CI run exercised the real SDK stdio subprocess path on
   Windows successfully. It exposed a separate Windows setup-output defect:
   the configuration snippet included a Unicode repository path in unescaped
   console text. `mindport connect` now emits ASCII escaped JSON/TOML strings
   and safely projects explanatory paths for restrictive console encodings.
-  The MCP unit/protocol tests passed locally after this correction; the
-  corrected cross-platform CI run is the remaining verification step.
+  Native Windows stdio subprocess tests then passed for both Python versions.
 - Direct tool tests cover all eleven tools and compare equivalent MCP and CLI
   search output. They verify stale source facts are withheld, root traversal is
   rejected, no tool schema accepts another project root, and a normal read
@@ -59,12 +60,19 @@ and native-client verification are in [the MCP guide](../mcp-integration.md).
   environment after updating its temporary tooling. The project runtime has no
   mandatory third-party dependencies. The optional SDK's declared transitive
   dependencies are installed only with the extra.
+- The stalled macOS Python 3.14 install is traced to the MCP SDK's unconditional
+  `pyjwt[crypto]` dependency. Current `cryptography` has no Intel macOS wheel,
+  so Intel attempts a Rust/C/OpenSSL source build; the last Intel wheel
+  candidate audited has three distinct security advisories. The support matrix
+  therefore verifies MCP on macOS ARM64 while core CLI remains on Intel.
+  Installation logs and platform evidence are recorded in the
+  [independent audit](agent-integration-audit.md).
 - A reproducible two-session synthetic-project demonstration is provided at
   [`examples/mcp_sessions_demo.py`](../../examples/mcp_sessions_demo.py). It
   uses no model/API and writes a checkpoint through the existing CLI between
   SDK client sessions. The direct protocol regression independently verifies
-  this continuity path. Native stdio subprocess execution is delegated to the
-  six-platform MCP CI matrix; see the final CI status below.
+  this continuity path. Native stdio subprocess execution is covered by the
+  six-platform MCP CI matrix.
 
 ## Integration verification levels
 
@@ -88,19 +96,16 @@ static candidates and do not represent runtime calls or complete impact.
 Stale source relationships are withheld under the same freshness contract as
 the CLI. Imported and user-authored records retain their provenance.
 
-The local sandbox did not independently establish stdio child-process
-interoperability, nor did this milestone run a native AI client on any OS.
-These are not represented as proven. Windows and macOS stdio results must be
-read from the final native CI run. This report must be updated with that run's
-conclusion before the milestone is considered complete.
+The constrained local sandbox did not complete the SDK child-process exchange;
+native CI is the evidence for stdio subprocess interoperability. No native AI
+client session or model inference was run. MCP on macOS Intel is outside the
+documented support matrix due the SDK's unconditional cryptography dependency.
 
 ## Final native CI
 
-The initial run of commit `86126963c64d1fe97b35c360a32f0a37f6c2337d`
-confirmed the Windows stdio subprocess exchange, but failed Windows config
-generator checks on the Unicode console path described above. A correction is
-committed separately and its native CI must complete before acceptance. The
-workflow has six OS/Python
-combinations for the optional MCP extra (Linux, Windows, and macOS Intel on
-Python 3.11 and 3.14), running the subprocess protocol test and configuration
-generator check. No formal release is part of this milestone.
+The last pre-recovery run, `51104548881`, passed all 11 other jobs but left
+macOS Intel Python 3.14 stalled in optional dependency installation. The
+recovery changes move MCP-only macOS coverage to ARM64, add bounded verbose pip
+diagnostics, and preserve full core macOS Intel tests. The final workflow run
+for the recovery commit must be recorded here after all 12 jobs finish.
+No formal release is part of this milestone.
