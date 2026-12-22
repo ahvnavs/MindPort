@@ -89,7 +89,8 @@ class McpTools(unittest.TestCase):
                              ["mcp", "--project", str(self.root)])
         codex = self.cli("connect", "codex").stdout.decode()
         self.assertIn("[mcp_servers.mindport]", codex)
-        self.assertIn(str(self.root), codex)
+        self.assertIn(json.dumps(["mcp", "--project", str(self.root)]), codex)
+        self.assertTrue(codex.isascii())
 
     @unittest.skipUnless(__import__("importlib").util.find_spec("mcp"), "optional MCP SDK not installed")
     def test_mcp_protocol_tool_calls_and_second_session(self):
