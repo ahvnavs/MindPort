@@ -38,14 +38,14 @@ jobs:
         if: runner.os != 'Windows'
         run: python docs/development/repository_intelligence_audit.py
   mcp:
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         # The MCP SDK pulls PyJWT's cryptography extra. Current cryptography
         # releases publish macOS ARM64 wheels but not Intel wheels. The full
         # core suite independently remains on macOS 26 Intel.
-        os: [ubuntu-latest, windows-latest, macos-26]
+        os: [ubuntu-latest, windows-latest, macos-15]
         python: ['3.11', '3.14']
     runs-on: ${{ matrix.os }}
     steps:
@@ -54,7 +54,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Install optional MCP dependencies with bounded diagnostics
-        timeout-minutes: 8
+        timeout-minutes: 10
         env:
           PIP_DEFAULT_TIMEOUT: '30'
           PIP_RETRIES: '2'

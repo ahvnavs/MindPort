@@ -61,9 +61,12 @@ Sources: [MCP SDK installation/dependencies](https://github.com/modelcontextprot
 
 ### Packaging and CI correction
 
-The MCP-only native matrix now uses GitHub's documented `macos-26` ARM64
-runner, where the transitive cryptography wheel is published. Core CLI tests
-remain on `macos-26-intel`. This is a deliberate and documented support
+The MCP-only native matrix now uses GitHub's documented `macos-15` ARM64
+runner, where the transitive cryptography wheel is published. The prior
+`macos-26` ARM64 Python 3.14 job remained queued for 15 minutes without a
+runner and was cancelled with no steps executed. This was a runner scheduling
+failure, not a dependency installation attempt. Core CLI tests remain on
+`macos-26-intel`. This is a deliberate and documented support
 boundary: macOS Intel remains supported for the dependency-free core, while
 the MCP extra is supported and tested on macOS ARM64. Intel MCP installation
 is not advertised until the upstream SDK removes its unused crypto extra for
@@ -71,14 +74,14 @@ stdio use or cryptography restores an Intel wheel. The Linux and Windows x64
 MCP combinations remain supported.
 
 The optional dependency install step now uses verbose pip output, a 30-second
-network timeout, two retries, an eight-minute step timeout, and a 20-minute
+network timeout, two retries, a 10-minute step timeout, and a 45-minute
 MCP job timeout. Resolver/build failures should now produce a bounded,
 actionable CI failure.
 
 | Component | CI platform | Python | Status |
 | --- | --- | --- | --- |
 | Core package | Linux x64, Windows x64, macOS Intel | 3.11, 3.14 | Existing full native suite |
-| MCP extra | Linux x64, Windows x64, macOS ARM64 | 3.11, 3.14 | New final workflow run pending |
+| MCP extra | Linux x64, Windows x64, macOS ARM64 | 3.11, 3.14 | macOS 15 ARM64 selected; final workflow run pending |
 | MCP extra on macOS Intel | Not in support matrix | 3.11, 3.14 | Upstream transitive wheel/build limitation described above |
 
 ## MCP implementation and protocol verification

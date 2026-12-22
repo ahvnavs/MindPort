@@ -106,6 +106,8 @@ documented support matrix due the SDK's unconditional cryptography dependency.
 The last pre-recovery run, `51104548881`, passed all 11 other jobs but left
 macOS Intel Python 3.14 stalled in optional dependency installation. The
 recovery changes move MCP-only macOS coverage to ARM64, add bounded verbose pip
-diagnostics, and preserve full core macOS Intel tests. The final workflow run
-for the recovery commit must be recorded here after all 12 jobs finish.
+diagnostics, and preserve full core macOS Intel tests. In workflow run
+`51119835625`, the macOS 26 ARM64 Python 3.14 job remained queued for 15
+minutes with no runner and no steps, then was cancelled. MCP-only macOS jobs
+now use macOS 15 ARM64. Record the final workflow run after all 12 jobs finish.
 No formal release is part of this milestone.
