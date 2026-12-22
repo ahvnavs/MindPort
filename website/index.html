@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MindPort — Switch your AI. Keep your context.</title>
+  <meta name="description" content="Local-first engineering memory, repository intelligence, and optional read-only MCP server for switching AI coding assistants without losing context.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#top">
+        <img src="favicon.svg" alt="" width="28" height="28">
+        <span>MindPort</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#problem">Problem</a>
+        <a href="#demo">Demo</a>
+        <a href="#explorer">Explorer</a>
+        <a href="#mcp">MCP</a>
+        <a href="#install">Install</a>
+        <a href="#privacy">Privacy</a>
+        <a href="https://github.com/ahvnavs/MindPort">GitHub</a>
+        <button id="theme-toggle" class="btn btn-sm" type="button" aria-label="Toggle color theme">Dark mode</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div id="top" class="container hero">
+      <span class="badge">v0.1.0 · MIT License · Python 3.11+ stdlib core</span>
+      <h1>Switch your AI. Keep your context.</h1>
+      <p class="lead">
+        Your project's memory belongs to you, not your AI. MindPort stores a local,
+        freshness-checked map of your Git repository alongside your tasks, decisions,
+        and checkpoints—so the next session picks up right where the last one ended.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#install">Install v0.1.0</a>
+        <a class="btn" href="#demo">Try interactive demo</a>
+        <a class="btn" href="https://github.com/ahvnavs/MindPort/releases/tag/v0.1.0">Release notes</a>
+      </div>
+      <div class="workflow" aria-label="MindPort workflow">
+        <span class="step-pill">1. Initialize</span>
+        <span aria-hidden="true">→</span>
+        <span class="step-pill">2. Scan</span>
+        <span aria-hidden="true">→</span>
+        <span class="step-pill">3. Work</span>
+        <span aria-hidden="true">→</span>
+        <span class="step-pill">4. Record</span>
+        <span aria-hidden="true">→</span>
+        <span class="step-pill">5. Resume</span>
+      </div>
+    </div>
+
+    <section id="problem">
+      <div class="container">
+        <h2>The problem</h2>
+        <p class="section-intro">
+          When an AI coding session ends, hits a context limit, or you switch tools,
+          important project knowledge vanishes with the chat window.
+        </p>
+        <div class="grid">
+          <div class="card">
+            <h3>Repeated discovery</h3>
+            <p>Every new session starts from scratch—re-reading files, tracing imports, and guessing how modules connect.</p>
+          </div>
+          <div class="card">
+            <h3>Lost decisions &amp; evidence</h3>
+            <p>Why a constraint exists or whether a boundary test was actually run gets buried in old conversations.</p>
+          </div>
+          <div class="card">
+            <h3>Vendor lock-in</h3>
+            <p>Proprietary chat histories don't travel between Codex, Claude Code, Gemini CLI, or your own terminal.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="demo">
+      <div class="container">
+        <h2>Interactive browser demo</h2>
+        <p class="section-intro">
+          Explore a synthetic repository, inspect static import relationships, record a
+          simulated checkpoint, switch sessions, and preview a byte-budgeted JSON handoff.
+        </p>
+        <div class="demo-box">
+          <div class="demo-notice" role="note">
+            <strong>Simulated demo:</strong> This runs entirely in your browser using synthetic
+            fixture data. It does not scan your local disk, execute MindPort, connect to any
+            AI assistant, or upload data.
+          </div>
+
+          <div class="demo-controls">
+            <span id="session-badge" class="badge" style="margin:0;">Active session: Session A</span>
+            <button id="switch-session" class="btn btn-sm" type="button">Switch to Session B</button>
+            <label for="budget-range">Budget: <strong id="budget-value">1200</strong> bytes</label>
+            <input id="budget-range" type="range" min="512" max="4096" step="64" value="1200">
+          </div>
+
+          <div class="demo-grid">
+            <div>
+              <h3>Synthetic repository map</h3>
+              <div id="node-list" class="node-list" role="group" aria-label="Synthetic repository files"></div>
+            </div>
+            <div>
+              <h3>Selected node details</h3>
+              <div id="node-detail" class="card" aria-live="polite"></div>
+
+              <div style="margin-top:1rem;">
+                <label for="checkpoint-input"><strong>Record simulated checkpoint</strong></label>
+                <div style="display:flex; gap:0.5rem; margin-top:0.4rem; flex-wrap:wrap;">
+                  <input id="checkpoint-input" class="input-text" type="text" placeholder="e.g. Verified expiry boundary test">
+                  <button id="add-checkpoint" class="btn btn-primary btn-sm" type="button">Record</button>
+                </div>
+                <p id="checkpoint-status" style="font-size:0.85rem; color:var(--text-muted); margin-top:0.35rem;" aria-live="polite"></p>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:1.25rem;">
+            <h3>Simulated handoff preview (JSON)</h3>
+            <pre id="handoff-preview"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="explorer">
+      <div class="container">
+        <h2>Terminal explorer</h2>
+        <p class="section-intro">
+          Actual captures of the offline eight-view terminal UI (<code>mindport ui</code>).
+          Navigate with arrow keys, press <code>/</code> to search, <code>?</code> for help,
+          and <code>q</code> to quit.
+        </p>
+        <div class="screenshot-grid">
+          <figure>
+            <img src="assets/screenshots/home.png" alt="MindPort home dashboard showing repository summary and active task">
+            <figcaption>Home dashboard</figcaption>
+          </figure>
+          <figure>
+            <img src="assets/screenshots/relationships.png" alt="MindPort dependency and impact relationships view">
+            <figcaption>Relationships &amp; static import graph</figcaption>
+          </figure>
+          <figure>
+            <img src="assets/screenshots/timeline.png" alt="MindPort task timeline and checkpoints view">
+            <figcaption>Task timeline &amp; checkpoints</figcaption>
+          </figure>
+          <figure>
+            <img src="assets/screenshots/light.png" alt="MindPort terminal explorer in light theme">
+            <figcaption>Light theme support</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="mcp">
+      <div class="container">
+        <h2>Optional local MCP server</h2>
+        <p class="section-intro">
+          Install <code>mindport[mcp]</code> to expose 11 read-only, project-bound tools over
+          local stdio: <code>project_status</code>, <code>repository_map</code>,
+          <code>search</code>, <code>dependencies</code>, <code>dependents</code>,
+          <code>impact</code>, <code>task_list</code>, <code>task_details</code>,
+          <code>resume</code>, <code>context</code>, and <code>handoff_preview</code>.
+        </p>
+        <div class="code-header">
+          <span>Print a reviewable configuration snippet (does not edit personal settings)</span>
+          <button class="btn btn-sm copy-btn" type="button" data-copy="mindport connect codex   # also: claude, gemini, antigravity">Copy</button>
+        </div>
+        <pre><code>mindport connect codex   # also: claude, gemini, antigravity</code></pre>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="container">
+        <h2>Installation</h2>
+        <p class="section-intro">
+          Requires Python 3.11+ and Git. The core CLI uses only the Python standard library.
+          Uninstalling never deletes your local project memory.
+        </p>
+
+        <div class="code-header">
+          <strong>Linux / macOS (isolated user-local venv from v0.1.0 release wheel)</strong>
+          <button class="btn btn-sm copy-btn" type="button" data-copy="python3 -m venv ~/.local/share/mindport-venv && ~/.local/share/mindport-venv/bin/pip install mindport-0.1.0-py3-none-any.whl">Copy</button>
+        </div>
+        <pre><code>python3 -m venv ~/.local/share/mindport-venv
+~/.local/share/mindport-venv/bin/pip install mindport-0.1.0-py3-none-any.whl
+ln -s ~/.local/share/mindport-venv/bin/mindport ~/.local/bin/mindport
+mindport --version</code></pre>
+
+        <div class="code-header">
+          <strong>Windows PowerShell</strong>
+          <button class="btn btn-sm copy-btn" type="button" data-copy='python -m venv "$env:LOCALAPPDATA\MindPort\venv"'>Copy</button>
+        </div>
+        <pre><code>python -m venv "$env:LOCALAPPDATA\MindPort\venv"
+&amp; "$env:LOCALAPPDATA\MindPort\venv\Scripts\pip.exe" install mindport-0.1.0-py3-none-any.whl
+&amp; "$env:LOCALAPPDATA\MindPort\venv\Scripts\mindport.exe" --version</code></pre>
+
+        <div class="code-header">
+          <strong>Optional MCP extra</strong>
+          <button class="btn btn-sm copy-btn" type="button" data-copy="pip install 'mindport-0.1.0-py3-none-any.whl[mcp]'">Copy</button>
+        </div>
+        <pre><code>pip install 'mindport-0.1.0-py3-none-any.whl[mcp]'</code></pre>
+
+        <h3 style="margin-top:2rem;">Supported platform matrix</h3>
+        <div class="table-wrap" style="margin-top:0.5rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Linux x86_64</th>
+                <th>Windows x86_64</th>
+                <th>macOS Intel</th>
+                <th>macOS ARM64</th>
+                <th>Python</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Core CLI (stdlib only)</td>
+                <td>Verified (CI)</td>
+                <td>Verified (CI)</td>
+                <td>Verified (CI)</td>
+                <td>—</td>
+                <td>3.11, 3.14</td>
+              </tr>
+              <tr>
+                <td>Optional <code>mindport[mcp]</code></td>
+                <td>Verified (CI)</td>
+                <td>Verified (CI)</td>
+                <td>Unsupported*</td>
+                <td>Historical pass†</td>
+                <td>3.11, 3.14</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:0.85rem; color:var(--text-muted); margin-top:0.6rem;">
+          * Upstream <code>cryptography</code> (pulled unconditionally by the MCP SDK's <code>pyjwt[crypto]</code>) lacks CPython 3.14 macOS Intel wheels; the newest Intel wheel (<code>48.0.1</code>) has known advisories.<br>
+          † Passed in earlier native CI runs (<code>51119835625</code>, <code>51124432667</code>).
+        </p>
+      </div>
+    </section>
+
+    <section id="privacy">
+      <div class="container">
+        <h2>Privacy &amp; limitations</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>Offline local storage</h3>
+            <p>Stored outside your Git checkout under <code>$XDG_STATE_HOME/mindport</code> or <code>~/.local/state/mindport</code> (override with <code>MINDPORT_HOME</code>).</p>
+          </div>
+          <div class="card">
+            <h3>Best-effort secret screening</h3>
+            <p>Common secret filenames, markers, symlinks, and binaries are skipped, but sensitive data can still appear in ordinary paths or notes. Review exports before sharing.</p>
+          </div>
+          <div class="card">
+            <h3>Static analysis scope</h3>
+            <p>Python AST import edges are static candidates, not runtime call graphs. Other languages receive file-level coverage only.</p>
+          </div>
+          <div class="card">
+            <h3>MCP privacy boundary</h3>
+            <p>Local stdio transport does not prevent a consuming AI assistant from sending returned context to its model provider. MindPort is not an OS sandbox.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+      <div>MindPort v0.1.0 · MIT License</div>
+      <div style="display:flex; gap:1rem; flex-wrap:wrap;">
+        <a href="https://github.com/ahvnavs/MindPort">Repository</a>
+        <a href="https://github.com/ahvnavs/MindPort/blob/main/docs/case-study.md">Case study</a>
+        <a href="https://github.com/ahvnavs/MindPort/blob/main/docs/mcp-integration.md">MCP guide</a>
+        <a href="https://github.com/ahvnavs/MindPort/blob/main/docs/threat-model.md">Threat model</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

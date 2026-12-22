@@ -172,5 +172,18 @@ runtime operations are local and offline.
 The expanded protocol regression now invokes every registered tool and tests
 unknown tools, extra root fields, first-run empty state, and continuity between
 separate sessions. Targeted local MCP protocol verification passed after the
-empty-task correction. The complete local suite and final native Actions run
-must be recorded here after the revised workflow completes.
+empty-task correction. The complete local suite passed: 59 tests on the
+development Python 3.14 environment; one stdio child-process test is skipped
+only in the constrained local sandbox and is exercised in native CI. The
+complete 10-job required native run
+[51137176572](https://github.com/ahvnavs/MindPort/actions/runs/51137176572)
+passed on commit `733d29b7023fad954d79073508dd09531ab74d74`. This included
+MCP extra installation and protocol tests on Linux and Windows with Python
+3.11 and 3.14, plus complete core/package/continuity/explorer checks on Linux,
+Windows, and Intel macOS with both versions. Successful native MCP ARM64
+evidence remains in [run 51119835625](https://github.com/ahvnavs/MindPort/actions/runs/51119835625)
+(Python 3.11) and [run 51124432667](https://github.com/ahvnavs/MindPort/actions/runs/51124432667)
+(Python 3.14). ARM64 attempts in runs `51124432667` and
+[51128050259](https://github.com/ahvnavs/MindPort/actions/runs/51128050259)
+were cancelled after 15 minutes queued without a runner and executed no steps.
+Those cancellations are runner-capacity failures, not package-install results.

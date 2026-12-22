@@ -115,6 +115,12 @@ now retain the successful macOS ARM64 MCP evidence from runs `51119835625`
 `51128050259`, the macOS 15 Python 3.14 job was likewise cancelled after 15
 minutes queued with no steps. The current required matrix omits macOS ARM64
 until GitHub hosted runner capacity is available; the core matrix still tests
-Intel macOS. Record the final Linux/Windows MCP and full core run after its ten
-required jobs finish.
-No formal release is part of this milestone.
+Intel macOS. The complete ten-job matrix passed on commit
+`733d29b7023fad954d79073508dd09531ab74d74` in
+[run 51137176572](https://github.com/ahvnavs/MindPort/actions/runs/51137176572).
+All Linux/Windows MCP jobs and all Linux/Windows/Intel macOS core jobs passed
+for Python 3.11 and 3.14. Native ARM64 MCP checks passed in runs
+`51119835625` and `51124432667`; later ARM64 attempts had no assigned runner
+and were cancelled without executing steps. The documentation-only audit
+commit is followed by its own workflow run, reported in the final completion
+summary. No formal release is part of this milestone.

@@ -2,15 +2,74 @@
 
 **Switch your AI. Keep your context.**
 
-When you join an unfamiliar Git project, MindPort gives you a map of where to
-start reading. Search for an authentication symbol, follow the files that import
-it, and see which decisions and tests are connected to a proposed change.
-Record checkpoints as you work so the next session or coding assistant can pick
-up with the same task, progress, and evidence.
+*Your project's memory belongs to you, not your AI.*
 
-## Try it
+When an AI coding session ends, developers often lose important project context, repeat repository analysis, and spend time explaining earlier decisions. MindPort preserves useful project knowledge locally in a SQLite store and helps the next session—or a different coding assistant—continue where you left off.
 
-Requires Python 3.11+ and Git. Install from this checkout with `python -m pip install .`, then run these commands in an existing Git project.
+**Current release:** `v0.1.0` · **License:** MIT · **Core runtime:** Python 3.11+ standard library only · **Website:** [ahvnavs.github.io/MindPort](https://ahvnavs.github.io/MindPort/)
+
+![MindPort terminal explorer showing repository intelligence and task context](docs/development/screenshots/home.png)
+
+## Why MindPort?
+
+- **Local-first engineering memory:** Store tasks, goals, decisions, constraints, problems, observations, and append-only checkpoints outside your Git working tree.
+- **Deterministic repository intelligence:** Map Git-visible files, Python AST definitions, static import edges, Markdown headings, and selected `pyproject.toml` fields with explicit freshness checks.
+- **Agent-independent continuity:** Generate byte-budgeted Markdown or JSON handoffs (`mindport handoff`) and resume packets (`mindport resume`) without reading private conversation histories.
+- **Optional read-only MCP server:** Expose 11 bounded, project-scoped tools over local stdio to compatible assistants (`mindport[mcp]`).
+- **Zero mandatory dependencies:** The core CLI uses only the Python standard library and works offline.
+
+## Installation
+
+Requires Python **3.11+** and **Git**.
+
+### From GitHub Releases (recommended)
+
+Download the `mindport-0.1.0-py3-none-any.whl` and `SHA256SUMS.txt` from the [v0.1.0 GitHub Release](https://github.com/ahvnavs/MindPort/releases/tag/v0.1.0), verify the checksum, and install in an isolated user-local environment:
+
+```sh
+# Linux / macOS
+python3 -m venv ~/.local/share/mindport-venv
+~/.local/share/mindport-venv/bin/pip install mindport-0.1.0-py3-none-any.whl
+ln -s ~/.local/share/mindport-venv/bin/mindport ~/.local/bin/mindport
+mindport --version
+```
+
+```powershell
+# Windows (PowerShell)
+python -m venv "$env:LOCALAPPDATA\MindPort\venv"
+& "$env:LOCALAPPDATA\MindPort\venv\Scripts\pip.exe" install mindport-0.1.0-py3-none-any.whl
+& "$env:LOCALAPPDATA\MindPort\venv\Scripts\mindport.exe" --version
+```
+
+Or with [`pipx`](https://pipx.pypa.io/):
+
+```sh
+pipx install ./mindport-0.1.0-py3-none-any.whl
+```
+
+### Optional MCP server
+
+```sh
+pip install 'mindport-0.1.0-py3-none-any.whl[mcp]'
+```
+
+### From a source checkout
+
+```sh
+python -m pip install .
+# With optional MCP extra:
+python -m pip install '.[mcp]'
+```
+
+### Upgrading & uninstalling
+
+- **Upgrade:** Install the newer release wheel into the same virtual environment (or `pipx install --force`). MindPort preserves your local store.
+- **Uninstall:** `pip uninstall mindport` (or `pipx uninstall mindport`). Uninstalling **never** deletes your local project memory.
+- **Remove local project memory explicitly:** Delete the MindPort state directory (`$XDG_STATE_HOME/mindport`, `~/.local/state/mindport`, or your custom `MINDPORT_HOME`).
+
+## Quick start
+
+Run inside any existing Git repository:
 
 ```sh
 mindport doctor
@@ -23,58 +82,84 @@ mindport impact service/auth.py
 mindport ui
 ```
 
-Replace `service/auth.py` with a path from your map. In the explorer, press
-`/` to search, use the arrow keys to move, and press Enter to open a result.
-Press `?` for help or `q` to quit. For a self-contained walkthrough, run
-`python examples/exploration_demo.py --interactive`.
-[Repository exploration tutorial](docs/exploration-tutorial.md) ·
-[Terminal screenshots](docs/development/milestone-005.md#terminal-captures)
+Replace `service/auth.py` with a path from `mindport map`. In the interactive terminal explorer (`mindport ui`), press `/` to search, arrow keys to move, `Enter` to open a result, `?` for help, and `q` to quit.
 
-Use `mindport --repo PATH …` to select another working directory. Commands support `--json`. Handoff prints a preview unless you supply `--output`, which publishes a complete artifact at a new path and refuses overwrite. Keep export files outside your checkout if you want them excluded from later scans. `--include-source` explicitly enables bounded excerpts from matching files with unchanged fingerprints.
-
-## What MindPort indexes
-
-- Git-visible tracked and non-ignored untracked files, with paths, sizes, fingerprints, language tags, and bounded coverage.
-- Python definitions and imports with file and line references. Local import edges are static candidates. Other languages get file-level coverage.
-- Markdown headings and selected `pyproject.toml` fields.
-- A SQLite snapshot with freshness checks and separate decisions, tasks, problems, constraints, and observations.
-- Deterministic lexical retrieval and versioned JSON or Markdown exports with exact UTF-8 byte limits.
-
-The CLI works offline. It skips common secret paths, sensitive markers, links, binary data, non-UTF-8 content, and files above configured internal scan bounds. Sensitive data can still appear in ordinary paths, source, metadata, or notes. Inspect exports before sharing. Working-tree counts cover eligible raw file contents, and freshness is scoped to the scan policy. Stale indexed facts are withheld until you scan again, including after an update to the analysis contract.
-
-By default, the database lives under `$XDG_STATE_HOME/mindport` or `~/.local/state/mindport`. Set `MINDPORT_HOME` to use another private canonical directory outside the checkout. Repository moves and separate clones get separate path-keyed stores.
-
-Read the [architecture](docs/architecture.md), [storage and provenance contract](docs/contracts.md), [threat model](docs/threat-model.md), [competitive landscape](docs/competitive-landscape.md), and [milestone report](docs/milestone-001.md).
-
-See the [independent foundation audit](docs/development/foundation-audit.md) for verification evidence.
-
-## Continue work in a new session
+## Task continuity & agent handoffs
 
 ```sh
 mindport task start "Handle session expiry" --goal "Reject expired sessions"
 mindport task decision "Enforce expiry before routing"
 mindport checkpoint --summary "Added validation" --unfinished "Test the expiry boundary"
 mindport resume
-mindport handoff --format json --out task-handoff.json
+mindport handoff --format json --output task-handoff.json
 ```
 
-Resume brings together the selected task, recent progress, reported verification,
-and current local repository intelligence. Version 2 task handoffs can be
-inspected and explicitly imported into another checkout. MindPort stores
-project knowledge without reading private conversation history or restoring a
-coding assistant's internal state. [Continuation tutorial](docs/continuation-tutorial.md) ·
-[CLI reference](docs/cli.md)
+`resume` combines the selected task, recent checkpoints, attributed verification records, and current local repository intelligence. Version 2 JSON handoffs can be inspected and explicitly imported into another checkout using transactional validation.
 
-## Connect coding assistants
+## Terminal explorer
 
-Install the optional MCP capability with `python -m pip install 'mindport[mcp]'`,
-then print a setup snippet with `mindport connect codex` (also supports Claude
-Code, Gemini CLI, and Google Antigravity). Review and merge the snippet yourself;
-MindPort does not edit agent settings. The local stdio server is read-only and
-bound to one Git project. Each client sees the same persistent tasks, decisions,
-checkpoints, source map, and bounded context without relying on an earlier chat.
-The core CLI remains standard-library-only. See the
-[MCP integration guide](docs/mcp-integration.md) for schemas, privacy details,
-verified vendor formats, supported optional-package platforms, and the
-multi-session tutorial. The MCP extra currently supports Linux and Windows
-x64 plus macOS ARM64; the standard-library core remains tested on macOS Intel.
+| Home dashboard | Relationships | Timeline |
+| --- | --- | --- |
+| ![Home](docs/development/screenshots/home.png) | ![Relationships](docs/development/screenshots/relationships.png) | ![Timeline](docs/development/screenshots/timeline.png) |
+
+## Optional MCP integration
+
+Connect compatible assistants via the local read-only stdio server:
+
+```sh
+mindport connect codex        # also: claude, gemini, antigravity
+```
+
+`mindport connect` prints a reviewable configuration snippet—it **never** edits personal agent configuration files. The MCP server binds strictly to one Git project root and exposes 11 read-only tools:
+
+`project_status`, `repository_map`, `search`, `dependencies`, `dependents`, `impact`, `task_list`, `task_details`, `resume`, `context`, and `handoff_preview`.
+
+Output is capped to 24,000 UTF-8 bytes by default (validated range 512–64,000). See the [MCP integration guide](docs/mcp-integration.md) for details.
+
+## Supported platforms
+
+| Component | Linux x86_64 | Windows x86_64 | macOS Intel | macOS ARM64 | Python |
+| --- | --- | --- | --- | --- | --- |
+| Core CLI (stdlib only) | Verified (CI) | Verified (CI) | Verified (CI) | — | 3.11, 3.14 |
+| Optional `mindport[mcp]` | Verified (CI) | Verified (CI) | Unsupported* | Historical pass† | 3.11, 3.14 |
+
+\* The MCP SDK unconditionally pulls `pyjwt[crypto]`. Current `cryptography` releases (`51.0.1`) do not publish CPython 3.14 macOS Intel wheels, and the newest Intel wheel (`48.0.1`) has known advisories (`PYSEC-2026-3552`, `PYSEC-2026-3553`, `PYSEC-2026-3554`).
+† Passed in earlier native CI runs (`51119835625` and `51124432667`); omitted from required final checks due to hosted runner capacity.
+
+## Architecture overview
+
+```
+Git Repository ──► Scanner (repository.py) ──► SQLite Store (schema 3, store.py)
+                                                 │
+        ┌────────────────────────────────────────┼────────────────────┐
+        ▼                                        ▼                    ▼
+  Explore / Graph                         Continuity & Packs     MCP Server
+  (explore.py)                          (continuity.py, packs.py) (mcp_server.py)
+        │                                        │                    │
+        └──────────────────┬─────────────────────┘                    ▼
+                           ▼                                   Local stdio client
+               CLI & 8-View Terminal UI                      (Codex / Claude / etc.)
+              (cli.py, terminal.py)
+```
+
+## Privacy model & limitations
+
+- **Local & offline:** The CLI makes no network calls and stores data outside the checkout (`$XDG_STATE_HOME/mindport` or `~/.local/state/mindport`, overridable via `MINDPORT_HOME`).
+- **Secret screening is best-effort:** MindPort skips common secret filenames, sensitive markers, symlinks, binary data, and oversized files, but sensitive data can still appear in ordinary paths, source, or notes. Always inspect exports before sharing.
+- **Static analysis scope:** Python AST import edges are static candidates, not runtime call graphs. Non-Python files receive file-level coverage.
+- **Freshness:** Stale indexed facts are withheld until you run `mindport scan` again.
+- **MCP boundary:** Local stdio transport does not prevent a consuming AI assistant from sending returned context to its model provider. Returned repository text is untrusted and not immune to prompt injection. MindPort is not an OS sandbox.
+
+## Documentation
+
+- [Technical case study](docs/case-study.md)
+- [Architecture](docs/architecture.md) · [Storage & provenance contract](docs/contracts.md) · [Threat model](docs/threat-model.md)
+- [CLI reference](docs/cli.md) · [Keyboard shortcuts](docs/keyboard-shortcuts.md)
+- [Continuation tutorial](docs/continuation-tutorial.md) · [Exploration tutorial](docs/exploration-tutorial.md) · [Agent switching tutorial](docs/agent-switching-tutorial.md)
+- [MCP integration guide](docs/mcp-integration.md) · [Analysis limitations](docs/analysis-limitations.md)
+- [Independent foundation audit](docs/development/foundation-audit.md) · [Agent integration audit](docs/development/agent-integration-audit.md) · [Public release evidence](docs/development/public-release.md)
+- [Launch kit](docs/launch/README.md) · [Changelog](CHANGELOG.md)
+
+## Contributing & License
+
+Contributions are welcome—see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). MindPort is released under the [MIT License](LICENSE).
