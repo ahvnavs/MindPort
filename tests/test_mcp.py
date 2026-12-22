@@ -82,6 +82,8 @@ class McpTools(unittest.TestCase):
         self.assertEqual(stale["data"]["results"], [])
 
     def test_connection_snippets_preserve_unicode_and_spaces_without_writing(self):
+        # Match legacy Windows consoles where a Unicode path may not encode.
+        self.env["PYTHONIOENCODING"] = "cp1252"
         for client in ("claude", "gemini", "antigravity"):
             result = self.cli("connect", client)
             config = json.loads(result.stdout.decode().split("\n", 1)[1])

@@ -8,7 +8,7 @@ import sqlite3
 import sys
 
 from . import __version__, context, explore_cli, packs, store, task_cli
-from .presentation import safe_text, write_export
+from .presentation import print_text, safe_text, write_export
 from .repository import MARKER, MindPortError, excluded, git, root_at, safe_parts
 
 
@@ -85,7 +85,7 @@ def run(args: argparse.Namespace) -> None:
         executable = shutil.which("mindport") or "mindport"
         command = {"command": executable, "args": ["mcp", "--project", str(root)]}
         if client == "codex":
-            print(f"# Add this entry to {safe_text(Path.home() / '.codex' / 'config.toml')}; merge with existing settings.\n")
+            print_text(f"# Add this entry to {Path.home() / '.codex' / 'config.toml'}; merge with existing settings.\n")
             print("[mcp_servers.mindport]")
             print("command = " + json.dumps(command["command"]))
             print("args = " + json.dumps(command["args"]))
@@ -93,7 +93,7 @@ def run(args: argparse.Namespace) -> None:
             target = {"claude": ".mcp.json", "gemini": ".gemini/settings.json",
                       "antigravity": ".agents/mcp_config.json"}[client]
             config = {"mcpServers": {"mindport": command}}
-            print(f"# Merge this JSON into {safe_text(root / target)}; preserve existing entries.\n")
+            print_text(f"# Merge this JSON into {root / target}; preserve existing entries.\n")
             print(json.dumps(config, indent=2))
         else:
             print("MindPort stores project memory locally and exposes it through an optional read-only MCP stdio server.")
